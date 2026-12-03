@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Musée virtuel</title>
+    <style>
+        html,body{margin:0;height:100%;overflow:hidden;background:#111;font-family:system-ui,sans-serif}
+        canvas{display:block}
+        #info{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.65);color:#fff;text-align:center;cursor:pointer}
+        #info div{max-width:420px;padding:24px}
+        #info h1{margin:0 0 8px;font-weight:600}
+        #info p{margin:6px 0;opacity:.85;line-height:1.4}
+        #label{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);color:#fff;background:rgba(0,0,0,.6);padding:8px 14px;border-radius:8px;display:none;max-width:80%;text-align:center}
+    </style>
+</head>
+<body>
+<div id="info"><div>
+    <h1>Bienvenue au musée</h1>
+    <p>Cliquez (ou touchez) pour entrer.</p>
+    <p><b>Ordinateur :</b> ZQSD / flèches pour marcher, souris pour regarder, Échap pour sortir.</p>
+    <p><b>Mobile :</b> glissez à gauche pour avancer, à droite pour regarder.</p>
+</div></div>
+<div id="label"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+    // ====== CONFIG : modifiez ici vos œuvres ======
+    // image: URL d'une image (même domaine ou CORS autorisé). Sans image, un tableau abstrait est généré.
+    const ARTWORKS = [
+        {title:"Œuvre 1", image:null},
+        {title:"Œuvre 2", image:null},
+        {title:"Œuvre 3", image:null},
+        {title:"Œuvre 4", image:null},
+        {title:"Œuvre 5", image:null},
+        {title:"Œuvre 6", image:null},
+        {title:"Œuvre 7", image:null},
+        {title:"Œuvre 8", image:null},
+    ];
+    // ==============================================
+
+    const W=30, D=20, H=5;           // salle : largeur, profondeur, hauteur
+    const scene=new THREE.Scene();
+    scene.background=new THREE.Color(0x1a1a1f);
+    const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,100);
+    camera.position.set(-W/2+3,1.7,0);
+    const renderer=new THREE.WebGLRenderer({antialias:true});
+    renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+    renderer.setSize(innerWidth,innerHeight);
+    document.body.appendChild(renderer.domElement);
+
+    scene.add(new THREE.HemisphereLight(0xffffff,0x444455,.9));
+    const colliders=[]; // {x,z,w,d}
+    function box(x,y,z,w,h,d,mat,collide){
+        const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+        m.position.set(x,y,z); scene.add(m);
+        if(collide) colliders.push({x,z,w,d});
+        return m;
+    }
+    const wallMat=new THREE.MeshStandardMaterial({color:0xf1ede4,roughness:.9});
+    const floorMat=new THREE.MeshStandardMaterial({color:0x8a6a4a,roughness:.6});
+    const ceilMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1});
+    const t=.3;
+    box(0,-.05,0,W,.1,D,floorMat);
+    box(0,H+.05,0,W,.1,D,ceilMat);
+    box(0,H/2,-D/2,W,H,t,wallMat,true);
+    box(0,H/2,D/2,W,H,t,wallMat,true);
+    box(-W/2,H/2,0,t,H,D,wallMat,true);
+    box(W/2,H/2,0,t,H,D,wallMat,true);
+    // cloison centrale avec une porte de 4 m
+    const doorW=4, segD=(D-doorW)/2;
+    box(0,H/2,-(doorW/2+segD/2),t,H,segD,wallMat,true);
+    box(0,H/2,(doorW/2+segD/2),t,H,segD,wallMat,true);
+    box(0,H-.5,0,t,1,doorW,wallMat,false);
+
+    // tableaux
+    function paintingTexture(i,img){
+        const c=document.createElement('canvas'); c.width=512; c.height=384;
+        const g=c.getContext('2d');
+        const tex=new THREE.CanvasTexture(c);
+        if(img){
+            const im=new Image(); im.crossOrigin='anonymous';
+            im.onload=()=>{g.drawImage(im,0,0,512,384); tex.needsUpdate=true;};
+            im.src=img;
+        }
+        const h=(i*47)%360;
+        const gr=g.createLinearGradient(0,0,512,384);
+        gr.addColorStop(0,`hsl(${h},60%,35%)`); gr.addColorStop(1,`hsl(${(h+80)%360},70%,60%)`);
+        g.fillStyle=gr; g.fillRect(0,0,512,384);
+        for(let k=0;k<7;k++){
+            g.fillStyle=`hsla(${(h+k*50)%360},70%,${40+k*5}%,.6)`;
+            g.beginPath(); g.arc(((i+1)*97*(k+1))%512,((i+2)*61*(k+2))%384,30+k*14,0,7); g.fill();
+        }
+        return tex;
+    }
+    const frameMat=new THREE.MeshStandardMaterial({color:0x222222});
+    const labelEl=document.getElementById('label');
+    const hot=[]; // pour afficher le titre
+    function addPainting(i,x,z,rotY){
+        const a=ARTWORKS[i]; if(!a) return;
+        const grp=new THREE.Group(); grp.position.set(x,2.2,z); grp.rotation.y=rotY;
+        const fr=new THREE.Mesh(new THREE.BoxGeometry(2.4,1.9,.08),frameMat);
+        const pic=new THREE.Mesh(new THREE.PlaneGeometry(2.2,1.65),new THREE.MeshBasicMaterial({map:paintingTexture(i,a.image)}));
+        pic.position.z=.05; grp.add(fr,pic);
+        const light=new THREE.PointLight(0xfff2d8,.6,6); light.position.set(0,1.4,1.5); grp.add(light);
+        scene.add(grp); hot.push({x,z,title:a.title});
+    }
+    let idx=0;
+    // mur nord / sud (2 tableaux par pièce)
+    [[-9,-5],[ 9,-5]].forEach(()=>{});
+    const px=[-10,-5,5,10];
+    px.forEach(x=>{ addPainting(idx++,x,-D/2+.2,0); });
+    px.forEach(x=>{ addPainting(idx++,x,D/2-.2,Math.PI); });
+
+    // piédestaux + sculptures
+    const pedMat=new THREE.MeshStandardMaterial({color:0xdddddd});
+    const scMat=new THREE.MeshStandardMaterial({color:0xc9a24b,metalness:.7,roughness:.3});
+    [[-8,0,new THREE.TorusKnotGeometry(.4,.14,80,12)],[8,0,new THREE.IcosahedronGeometry(.55,1)]].forEach(([x,z,geo])=>{
+        box(x,.5,z,1.1,1,1.1,pedMat,true);
+        const s=new THREE.Mesh(geo,scMat); s.position.set(x,1.6,z); scene.add(s);
+        const sp=new THREE.SpotLight(0xffffff,1.2,10,.5,.5); sp.position.set(x,H-.3,z); sp.target=s; scene.add(sp);
+        hot.push({x,z,title:"Sculpture"});
+    });
+    // bancs
+    [[-3,-4],[3,4]].forEach(([x,z])=>box(x,.25,z,1.6,.5,.5,new THREE.MeshStandardMaterial({color:0x4a2f1c}),true));
+
+    // ===== contrôles =====
+    let yaw=-Math.PI/2*0+Math.PI/2*0, pitch=0; yaw=-Math.PI/2;
+    const keys={}; let locked=false;
+    const info=document.getElementById('info');
+    addEventListener('keydown',e=>keys[e.code]=true);
+    addEventListener('keyup',e=>keys[e.code]=false);
+    const isTouch='ontouchstart' in window;
+    info.addEventListener('click',()=>{
+        info.style.display='none';
+        if(!isTouch) renderer.domElement.requestPointerLock();
+    });
+    document.addEventListener('pointerlockchange',()=>{
+        locked=document.pointerLockElement===renderer.domElement;
+        if(!locked&&!isTouch) info.style.display='flex';
+    });
+    addEventListener('mousemove',e=>{
+        if(!locked) return;
+        yaw-=e.movementX*.0022; pitch=Math.max(-1.2,Math.min(1.2,pitch-e.movementY*.0022));
+    });
+    // tactile
+    const touch={move:null,look:null,mx:0,my:0};
+    addEventListener('touchstart',e=>{
+        for(const c of e.changedTouches){
+            if(c.clientX<innerWidth/2) touch.move={id:c.identifier,x:c.clientX,y:c.clientY};
+            else touch.look={id:c.identifier,x:c.clientX,y:c.clientY};
+        }
+    },{passive:true});
+    addEventListener('touchmove',e=>{
+        for(const c of e.changedTouches){
+            if(touch.move&&c.identifier===touch.move.id){touch.mx=(c.clientX-touch.move.x)/60;touch.my=(c.clientY-touch.move.y)/60;}
+            if(touch.look&&c.identifier===touch.look.id){
+                yaw-=(c.clientX-touch.look.x)*.005; pitch=Math.max(-1.2,Math.min(1.2,pitch-(c.clientY-touch.look.y)*.005));
+                touch.look.x=c.clientX; touch.look.y=c.clientY;
+            }
+        }
+    },{passive:true});
+    addEventListener('touchend',e=>{
+        for(const c of e.changedTouches){
+            if(touch.move&&c.identifier===touch.move.id){touch.move=null;touch.mx=touch.my=0;}
+            if(touch.look&&c.identifier===touch.look.id) touch.look=null;
+        }
+    },{passive:true});
+
+    function blocked(x,z){
+        const r=.35;
+        return colliders.some(c=>Math.abs(x-c.x)<c.w/2+r && Math.abs(z-c.z)<c.d/2+r);
+    }
+    const clock=new THREE.Clock();
+    function loop(){
+        requestAnimationFrame(loop);
+        const dt=Math.min(clock.getDelta(),.05);
+        let f=(keys.KeyW||keys.KeyZ||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0);
+        let s=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.KeyQ||keys.ArrowLeft?1:0);
+        f-=Math.max(-1,Math.min(1,touch.my)); s+=Math.max(-1,Math.min(1,touch.mx));
+        const sp=3.2*dt;
+        const dx=(-Math.sin(yaw)*f+Math.cos(yaw)*s)*sp;
+        const dz=(-Math.cos(yaw)*f-Math.sin(yaw)*s)*sp;
+        if(!blocked(camera.position.x+dx,camera.position.z)) camera.position.x+=dx;
+        if(!blocked(camera.position.x,camera.position.z+dz)) camera.position.z+=dz;
+        camera.rotation.set(pitch,yaw,0,'YXZ');
+        // titre de l'œuvre proche
+        let near=hot.find(h=>Math.hypot(h.x-camera.position.x,h.z-camera.position.z)<3);
+        labelEl.style.display=near?'block':'none'; if(near) labelEl.textContent=near.title;
+        renderer.render(scene,camera);
+    }
+    addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+    loop();
+</script>
+</body>
+</html>

@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Musée moderne</title>
+    <style>
+        html,body{margin:0;height:100%;overflow:hidden;background:#111;font-family:system-ui,sans-serif}
+        canvas{display:block}
+        #info{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(10,10,12,.75);color:#fff;text-align:center;cursor:pointer}
+        #info div{max-width:440px;padding:24px}
+        #info h1{margin:0 0 8px;font-weight:300;letter-spacing:.12em;text-transform:uppercase}
+        #info p{margin:6px 0;opacity:.85;line-height:1.4}
+        #label{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);color:#fff;background:rgba(0,0,0,.65);padding:8px 16px;border-radius:2px;display:none;letter-spacing:.05em}
+    </style>
+</head>
+<body>
+<div id="info"><div>
+    <h1>Musée</h1>
+    <p>Cliquez (ou touchez) pour entrer.</p>
+    <p><b>Ordinateur :</b> ZQSD / flèches pour marcher, souris pour regarder, Échap pour quitter.</p>
+    <p><b>Mobile :</b> glissez à gauche pour avancer, à droite pour regarder.</p>
+</div></div>
+<div id="label"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+    // ====== CONFIG : vos œuvres (24 emplacements). image = URL (même domaine ou CORS autorisé) ======
+    const ARTWORKS = Array.from({length:24},(_,i)=>({title:"Œuvre "+(i+1),image:null}));
+    // ==========================================================================================
+
+    const W=60, D=36, H=7;
+    const scene=new THREE.Scene();
+    scene.background=new THREE.Color(0x15161a);
+    const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,150);
+    camera.position.set(0,1.7,14);
+    const renderer=new THREE.WebGLRenderer({antialias:true});
+    renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+    renderer.setSize(innerWidth,innerHeight);
+    document.body.appendChild(renderer.domElement);
+    scene.add(new THREE.HemisphereLight(0xffffff,0x888899,.85));
+
+    const colliders=[];
+    function box(x,y,z,w,h,d,mat,col){
+        const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+        m.position.set(x,y,z); scene.add(m);
+        if(col) colliders.push({x,z,w,d}); return m;
+    }
+    const std=(c,r=.9,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
+    const white=std(0xf7f7f5), black=std(0x111111,.5), concrete=std(0x9a9a98,.95);
+
+    // ---- parquet en damier de lames ----
+    function parquet(){
+        const c=document.createElement('canvas'); c.width=c.height=512; const g=c.getContext('2d');
+        for(let i=0;i<4;i++)for(let j=0;j<4;j++){
+            for(let k=0;k<4;k++){
+                const l=44+Math.random()*16, tone=`hsl(${28+Math.random()*6},${45+Math.random()*10}%,${32+Math.random()*12}%)`;
+                g.fillStyle=tone;
+                if((i+j)%2) g.fillRect(i*128+1,j*128+k*32+1,126,30); else g.fillRect(i*128+k*32+1,j*128+1,30,126);
+            }
+        }
+        const t=new THREE.CanvasTexture(c);
+        t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(W/2,D/2);
+        t.anisotropy=renderer.capabilities.getMaxAnisotropy(); return t;
+    }
+    const floorMat=new THREE.MeshStandardMaterial({map:parquet(),roughness:.3,metalness:.05});
+    box(0,-.05,0,W,.1,D,floorMat);
+    box(0,H+.05,0,W,.1,D,white);
+    // bandes lumineuses au plafond
+    const strip=new THREE.MeshBasicMaterial({color:0xffffff});
+    for(let x=-25;x<=25;x+=10) box(x,H-.01,0,.25,.02,D-2,strip);
+
+    // ---- murs ----
+    const t=.4;
+    box(0,H/2,-D/2,W,H,t,white,true); box(0,H/2,D/2,W,H,t,white,true);
+    box(-W/2,H/2,0,t,H,D,white,true); box(W/2,H/2,0,t,H,D,white,true);
+    // plinthes noires
+    box(0,.08,-D/2+.22,W,.16,.04,black); box(0,.08,D/2-.22,W,.16,.04,black);
+    // cloisons x=±10 avec porte de 6 m
+    const dw=6, seg=(D-dw)/2;
+    [-10,10].forEach(x=>{
+        box(x,H/2,-(dw/2+seg/2),t,H,seg,white,true);
+        box(x,H/2,(dw/2+seg/2),t,H,seg,white,true);
+        box(x,H-1.4,0,t,2.8,dw,white);
+        box(x,.08,0,t+.04,.16,dw,black);
+    });
+    // panneaux libres (2 faces) dans les salles latérales
+    [-20,20].forEach(x=>box(x,H/2-.8,0,.3,H-1.6,16,white,true));
+
+    // ---- tableaux ----
+    function tex(i,img){
+        const c=document.createElement('canvas'); c.width=512; c.height=384; const g=c.getContext('2d');
+        const tx=new THREE.CanvasTexture(c);
+        const h=(i*47)%360;
+        g.fillStyle=`hsl(${h},15%,92%)`; g.fillRect(0,0,512,384);
+        for(let k=0;k<6;k++){
+            g.fillStyle=`hsla(${(h+k*55)%360},65%,${35+k*6}%,.85)`;
+            const s=40+((i*31+k*53)%120);
+            g.fillRect((i*83+k*97)%400,(i*59+k*71)%280,s,s*(k%2?.6:1));
+        }
+        if(img){const im=new Image();im.crossOrigin='anonymous';im.onload=()=>{g.drawImage(im,0,0,512,384);tx.needsUpdate=true};im.src=img;}
+        return tx;
+    }
+    const hot=[]; let n=0;
+    function painting(x,z,rot){
+        const a=ARTWORKS[n]; if(!a) return;
+        const g=new THREE.Group(); g.position.set(x,2.7,z); g.rotation.y=rot;
+        g.add(new THREE.Mesh(new THREE.BoxGeometry(3.3,2.6,.1),black));
+        const p=new THREE.Mesh(new THREE.PlaneGeometry(3.05,2.3),new THREE.MeshBasicMaterial({map:tex(n,a.image)}));
+        p.position.z=.06; g.add(p);
+        const pl=new THREE.Mesh(new THREE.BoxGeometry(.5,.12,.02),black); pl.position.set(1.4,-1.6,.02); g.add(pl);
+        scene.add(g); hot.push({x,z,title:a.title}); n++;
+    }
+    const e=.25; // décalage face au mur
+    [-26,-20,-14,-5,5,14,20,26].forEach(x=>{painting(x,-D/2+e,0);painting(x,D/2-e,Math.PI);});
+    [-20,20].forEach(x=>[-4,4].forEach(z=>{painting(x+.2,z,Math.PI/2);painting(x-.2,z,-Math.PI/2);}));
+
+    // ---- lustres modernes ----
+    const gold=std(0xd4af37,.25,.9), glow=new THREE.MeshBasicMaterial({color:0xfff0c8});
+    function chandelier(x,z,s){
+        const g=new THREE.Group(); g.position.set(x,H,z);
+        const cyl=(r,h,m)=>new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,8),m);
+        const chain=cyl(.025,1.8*s,gold); chain.position.y=-.9*s; g.add(chain);
+        [[1.5,-1.8,16],[.85,-2.1,8]].forEach(([r,y,cnt])=>{
+            const ring=new THREE.Mesh(new THREE.TorusGeometry(r*s,.04*s,8,48),gold);
+            ring.rotation.x=Math.PI/2; ring.position.y=y*s; g.add(ring);
+            for(let k=0;k<cnt;k++){
+                const a=k/cnt*Math.PI*2, L=(.3+.5*((k*7)%5)/4)*s;
+                const rod=cyl(.008*s,L,gold); rod.position.set(Math.cos(a)*r*s,y*s-L/2,Math.sin(a)*r*s); g.add(rod);
+                const b=new THREE.Mesh(new THREE.SphereGeometry(.1*s,10,8),glow); b.position.set(Math.cos(a)*r*s,y*s-L,Math.sin(a)*r*s); g.add(b);
+            }
+        });
+        const l=new THREE.PointLight(0xffe2b0,.85,24,1.4); l.position.y=-2.4*s; g.add(l);
+        scene.add(g);
+    }
+    [[-20,-9],[-20,9],[0,-9],[0,9],[20,-9],[20,9]].forEach(([x,z])=>chandelier(x,z,x===0?1.5:1.2));
+
+    // ---- sculptures & bancs ----
+    const spin=[]; const gm=std(0xd4af37,.25,.9), cm=std(0x222222,.3,.6);
+    function plinth(x,z,geo,mat,y=1.9){
+        box(x,.6,z,1.4,1.2,1.4,white,true);
+        const s=new THREE.Mesh(geo,mat); s.position.set(x,y,z); scene.add(s); spin.push(s);
+        hot.push({x,z,title:"Sculpture"});
+    }
+    plinth(0,0,new THREE.TorusKnotGeometry(.55,.18,120,16),gm);
+    plinth(-25,0,new THREE.IcosahedronGeometry(.7,1),cm);
+    plinth(25,0,new THREE.OctahedronGeometry(.8),gm);
+    plinth(-14,-10,new THREE.SphereGeometry(.6,24,16),gm,1.8);
+    plinth(14,10,new THREE.ConeGeometry(.6,1.3,5),cm,1.85);
+    [[0,-6],[0,6],[-14,10],[14,-10]].forEach(([x,z])=>box(x,.22,z,3,.44,.7,black,true));
+
+    // ---- contrôles ----
+    let yaw=0,pitch=0,locked=false; const keys={};
+    const info=document.getElementById('info'), labelEl=document.getElementById('label');
+    addEventListener('keydown',e=>keys[e.code]=true); addEventListener('keyup',e=>keys[e.code]=false);
+    const isTouch='ontouchstart' in window;
+    info.addEventListener('click',()=>{info.style.display='none'; if(!isTouch) renderer.domElement.requestPointerLock();});
+    document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===renderer.domElement; if(!locked&&!isTouch) info.style.display='flex';});
+    addEventListener('mousemove',e=>{if(!locked)return; yaw-=e.movementX*.0022; pitch=Math.max(-1.2,Math.min(1.2,pitch-e.movementY*.0022));});
+    const tc={mv:null,lk:null,mx:0,my:0};
+    addEventListener('touchstart',e=>{for(const c of e.changedTouches){const o={id:c.identifier,x:c.clientX,y:c.clientY}; if(c.clientX<innerWidth/2)tc.mv=o; else tc.lk=o;}},{passive:true});
+    addEventListener('touchmove',e=>{for(const c of e.changedTouches){
+        if(tc.mv&&c.identifier===tc.mv.id){tc.mx=(c.clientX-tc.mv.x)/60;tc.my=(c.clientY-tc.mv.y)/60;}
+        if(tc.lk&&c.identifier===tc.lk.id){yaw-=(c.clientX-tc.lk.x)*.005;pitch=Math.max(-1.2,Math.min(1.2,pitch-(c.clientY-tc.lk.y)*.005));tc.lk.x=c.clientX;tc.lk.y=c.clientY;}
+    }},{passive:true});
+    addEventListener('touchend',e=>{for(const c of e.changedTouches){
+        if(tc.mv&&c.identifier===tc.mv.id){tc.mv=null;tc.mx=tc.my=0;} if(tc.lk&&c.identifier===tc.lk.id)tc.lk=null;}},{passive:true});
+    const blocked=(x,z)=>colliders.some(c=>Math.abs(x-c.x)<c.w/2+.4&&Math.abs(z-c.z)<c.d/2+.4);
+    const clock=new THREE.Clock();
+    (function loop(){
+        requestAnimationFrame(loop);
+        const dt=Math.min(clock.getDelta(),.05);
+        let f=(keys.KeyW||keys.KeyZ||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0);
+        let s=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.KeyQ||keys.ArrowLeft?1:0);
+        f-=Math.max(-1,Math.min(1,tc.my)); s+=Math.max(-1,Math.min(1,tc.mx));
+        const sp=(keys.ShiftLeft?6:3.5)*dt;
+        const dx=(-Math.sin(yaw)*f+Math.cos(yaw)*s)*sp, dz=(-Math.cos(yaw)*f-Math.sin(yaw)*s)*sp;
+        if(!blocked(camera.position.x+dx,camera.position.z))camera.position.x+=dx;
+        if(!blocked(camera.position.x,camera.position.z+dz))camera.position.z+=dz;
+        camera.rotation.set(pitch,yaw,0,'YXZ');
+        spin.forEach(o=>o.rotation.y+=dt*.5);
+        const nr=hot.find(h=>Math.hypot(h.x-camera.position.x,h.z-camera.position.z)<3.5);
+        labelEl.style.display=nr?'block':'none'; if(nr)labelEl.textContent=nr.title;
+        renderer.render(scene,camera);
+    })();
+    addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+</script>
+</body>
+</html>
