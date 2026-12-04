@@ -18,7 +18,7 @@
         .sub{color:var(--mute);font-size:.85rem}
         .stats{display:flex;gap:8px;align-items:center;font-size:.85rem}
         .pill{background:var(--card);border:1px solid var(--line);border-radius:99px;padding:4px 12px}
-        button{font:inherit;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:4px 10px;cursor:pointer}
+        button,.btn{text-decoration:none;display:inline-block;font:inherit;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:4px 10px;cursor:pointer}
         main{display:grid;grid-template-columns:1fr 280px;gap:12px;padding:0 16px 16px;height:calc(100vh - 140px);min-height:480px}
         @media(max-width:760px){main{grid-template-columns:1fr;height:auto}}
         #ws{position:relative;background:var(--card);border:2px dashed var(--line);border-radius:14px;min-height:340px;overflow:hidden}
@@ -50,7 +50,7 @@
 <body>
 <header>
     <div><h1>🔬 Lépine Alchemy</h1><div class="sub">Combine des éléments pour recréer les inventions primées au Concours Lépine</div></div>
-    <div class="stats"><span class="pill" id="c1"></span><span class="pill" id="c2"></span><button id="cl">Vider l’atelier</button><button id="rs">Réinitialiser</button></div>
+    <div class="stats"><span class="pill" id="c1"></span><span class="pill" id="c2"></span><a class="btn" href="musee.html">🏛️ Musée</a><button id="cl">Vider l’atelier</button><button id="rs">Réinitialiser</button></div>
 </header>
 <main>
     <div id="ws"><div id="hint">Clique ou glisse des éléments ici,<br>puis dépose-en un sur un autre pour les combiner.</div></div>
