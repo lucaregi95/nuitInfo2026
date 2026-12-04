@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Musée des Beaux-Arts</title>
+    <title>Musée des Inventions</title>
     <style>
         html,body{margin:0;height:100%;overflow:hidden;background:#120808;font-family:Georgia,"Times New Roman",serif}
         canvas{display:block}
@@ -11,14 +11,16 @@
         #info div{max-width:440px;padding:28px;border:2px double #c9a24b}
         #info h1{margin:0 0 8px;font-weight:400;letter-spacing:.15em;text-transform:uppercase;color:#d8b25a}
         #info p{margin:6px 0;opacity:.9;line-height:1.45}
-        #label{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);color:#3a2a14;background:#ecdcb4;border:2px solid #b08d3c;padding:7px 18px;display:none;font-style:italic}
+        #label{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);color:#3a2a14;background:#ecdcb4;border:2px solid #b08d3c;padding:7px 18px;display:none;text-align:center;max-width:86vw}
+        #label #lt{font-style:italic;font-weight:bold}
+        #label #la{font-size:.85em;opacity:.85;margin-top:2px}
+        #cross{position:fixed;left:50%;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border:1px solid #f1e3c4;border-radius:50%;background:rgba(0,0,0,.35);display:none;pointer-events:none;z-index:5}
+        #cross.on{background:#d8b25a;border-color:#fff;transform:scale(1.8)}
 
         /* ===== NAVBAR style bibliothèque ancienne ===== */
         #nav{position:fixed;top:0;left:0;right:0;z-index:20;height:48px;display:flex;align-items:center;justify-content:space-between;
             padding:0 18px;box-sizing:border-box;color:#d8b25a;user-select:none;
-            background:
-                    repeating-linear-gradient(90deg,rgba(0,0,0,.07) 0 2px,rgba(255,255,255,.015) 2px 5px),
-                    linear-gradient(#4a2c18,#2b190e);
+            background:repeating-linear-gradient(90deg,rgba(0,0,0,.07) 0 2px,rgba(255,255,255,.015) 2px 5px),linear-gradient(#4a2c18,#2b190e);
             border-bottom:3px double #c9a24b;box-shadow:0 4px 14px rgba(0,0,0,.65)}
         #nav .brand{font-size:1.05rem;letter-spacing:.18em;text-transform:uppercase;white-space:nowrap;text-shadow:0 1px 0 #000,0 0 8px rgba(216,178,90,.35)}
         #nav ul{list-style:none;margin:0;padding:0;display:flex;gap:4px;align-items:center}
@@ -37,34 +39,85 @@
             #nav button{font-size:.78rem;padding:8px 6px;letter-spacing:.04em}
             #nav .opt{display:none}
         }
+
+        /* ===== MODAL fiche invention ===== */
+        #modal{position:fixed;inset:0;z-index:30;display:none;align-items:center;justify-content:center;background:rgba(10,4,2,.82);padding:60px 12px 12px;box-sizing:border-box}
+        #modal.open{display:flex}
+        #modal .box{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:22px;width:min(880px,100%);max-height:100%;overflow:auto;box-sizing:border-box;
+            padding:26px;color:#f1e3c4;border:3px double #c9a24b;box-shadow:0 12px 40px rgba(0,0,0,.8);
+            background:repeating-linear-gradient(90deg,rgba(0,0,0,.06) 0 2px,rgba(255,255,255,.01) 2px 5px),linear-gradient(#3e2414,#27160b)}
+        #modal .ph{display:flex;align-items:center;justify-content:center;background:#150c06;border:2px solid #b08d3c;min-height:220px}
+        #modal img{max-width:100%;max-height:60vh;display:block;object-fit:contain}
+        #mnoimg{color:#a08a5a;font-style:italic;padding:20px;text-align:center}
+        #modal h2{margin:0 0 6px;font-weight:400;letter-spacing:.08em;color:#d8b25a;font-size:1.5rem}
+        #modal .by{color:#c9b27a;font-style:italic;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid rgba(201,162,75,.4)}
+        #modal p{margin:0;line-height:1.6;white-space:pre-wrap}
+        #mx{position:absolute;top:6px;right:8px;font:inherit;font-size:1.2rem;color:#d8b25a;background:none;border:0;cursor:pointer;padding:4px 8px}
+        #mx:hover{color:#f6dc92}
+        @media(max-width:640px){#modal .box{grid-template-columns:1fr;padding:18px}}
     </style>
 </head>
 <script src="HorlogeSc.js" data-era="past"></script>
 <body>
 
 <nav id="nav">
-    <div class="brand">⚜ Musée des Beaux-Arts</div>
+    <div class="brand">⚜ Musée des Inventions</div>
     <ul>
         <li><button data-a="start">Entrée</button></li>
-        <li><button id="ddb">Tableaux ▾</button><div id="ddm"></div></li>
+        <li><button id="ddb">Inventions ▾</button><div id="ddm"></div></li>
+        <li><button id="nextBtn" style="display:none">Autres œuvres ›</button></li>
         <li><button data-a="help">Aide</button></li>
         <li class="opt"><button data-a="fs">Plein écran</button></li>
     </ul>
 </nav>
 
 <div id="info"><div>
-    <h1>Musée des Beaux-Arts</h1>
-    <p>Galerie des maîtres anciens</p>
+    <h1>Musée des Inventions</h1>
+    <p>Galerie des inventions primées</p>
     <p>Cliquez (ou touchez) pour entrer.</p>
-    <p><b>Ordinateur :</b> ZQSD / flèches pour marcher, souris pour regarder, Maj pour courir, Échap pour quitter.</p>
-    <p><b>Mobile :</b> glissez à gauche pour avancer, à droite pour regarder.</p>
+    <p><b>Ordinateur :</b> ZQSD / flèches pour marcher, souris pour regarder, Maj pour courir, <b>clic</b> sur une œuvre pour sa fiche, Échap pour quitter.</p>
+    <p><b>Mobile :</b> glissez à gauche pour avancer, à droite pour regarder, touchez une œuvre pour sa fiche.</p>
 </div></div>
-<div id="label"></div>
+<div id="cross"></div>
+<div id="label"><div id="lt"></div><div id="la"></div></div>
+
+<div id="modal"><div class="box">
+    <button id="mx" aria-label="Fermer">✕</button>
+    <div class="ph"><img id="mimg" alt=""><div id="mnoimg">Pas de photo disponible</div></div>
+    <div><h2 id="mt"></h2><div class="by" id="ma"></div><p id="md"></p></div>
+</div></div>
+
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-    // ====== CONFIG : vos œuvres (12 emplacements). image = URL (même domaine ou CORS autorisé) ======
-    const ARTWORKS = Array.from({length:12},(_,i)=>({title:"Tableau "+(i+1),image:null}));
-    // =================================================================================================
+    // ================= CONFIG BASE DE DONNÉES =================
+    // Mets l'URL de ton API (qui renvoie un tableau JSON d'inventions). Laisse null pour utiliser les données d'exemple.
+    const DB_URL = null;                 // ex : "https://monsite.fr/api/inventions"
+    // Noms des champs dans TA base → adapte la partie de droite
+    const FIELDS = { title:"titre", author:"auteur", year:"annee", description:"description", image:"image" };
+    // Données d'exemple (Concours Lépine). image = URL (CORS autorisé) ou null
+    const SAMPLE = [
+        {titre:"Leblatphone",auteur:"Fabrice Leblat et P. Lasala",annee:2006,description:"Machine à parler portative.",image:null},
+        {titre:"D2RC",auteur:"Luc Brohan et autres lauréats",annee:2007,description:"Drone de détection chimique et radioactive.",image:null},
+        {titre:"Magui",auteur:"Fabrice Guiraud",annee:2008,description:"Ordinateur simplifié pour personnes âgées.",image:null},
+        {titre:"EasyMétros",auteur:"Florence Poulet-Daumas et autres lauréats",annee:2009,description:"Plan de métro parlant.",image:null},
+        {titre:"Top Braille",auteur:"Raoul Parienti",annee:2010,description:"Appareil portable de lecture de textes.",image:null},
+        {titre:"Pompage en milieu marin profond",auteur:"André Boniface",annee:2011,description:"Système de pompage des hydrocarbures en milieu marin profond.",image:null},
+        {titre:"Wind-Power",auteur:"Houzé, Legros et Olivier Canavese",annee:2012,description:"Une des inventions primées cette année-là.",image:null},
+        {titre:"Boîte à anches",auteur:"Jean-Luc Vignaud",annee:2013,description:"Dispositif pour améliorer la conservation des anches de saxophone et de clarinette.",image:null},
+        {titre:"Distributeur de baguettes chaudes",auteur:"Jean-Louis et Jean-Claude Hecht",annee:2014,description:"Distributeur automatique de baguettes chaudes.",image:null},
+        {titre:"Unité mobile de granulés",auteur:"Charles Herrmann, Philippe Durrhammer et Xavier Remond",annee:2015,description:"Unité mobile de production de granulés de chauffage.",image:null},
+        {titre:"Suivi du diabète",auteur:"Benoît Mirambeau",annee:2016,description:"Application web pour le suivi du diabète.",image:null},
+        {titre:"Balise Eydi",auteur:"Eydi Technology",annee:2017,description:"Balise de localisation et de signalisation aux secours.",image:null},
+        {titre:"MedPack",auteur:"Samuel Mercier",annee:2018,description:"Station médicale mobile.",image:null},
+        {titre:"xTag",auteur:"Laurent Tonnelier",annee:2019,description:"Gestion personnalisée des allergies alimentaires.",image:null},
+        {titre:"Jobstable",auteur:"Omar Seck",annee:2021,description:"Table basse transformable en poste informatique.",image:null},
+        {titre:"Géocœur",auteur:"Frédéric Leybold",annee:2022,description:"Dispositif permettant de localiser un défibrillateur.",image:null},
+        {titre:"Dreeft",auteur:"Colin Gallois et Lancelot Durand",annee:2023,description:"Système de freinage pour fauteuil roulant.",image:null},
+        {titre:"Artha",auteur:"Équipe Artha France",annee:2024,description:"Technologie permettant aux personnes malvoyantes de mieux percevoir leur environnement.",image:null},
+        {titre:"Spokeo",auteur:"Raphaël Zakine",annee:2025,description:"Assistant d'écoute qui amplifie les sons environnants.",image:null},
+        {titre:"Mr Turbino",auteur:"Alan D'Alfonso Peral",annee:2026,description:"Dispositif sous-marin autonome de dépollution des fonds marins.",image:null}
+    ];
+    // ===========================================================
 
     const W=50, D=24, H=9, WH=6;   // longueur, largeur, hauteur max (voûte), hauteur des murs
     const scene=new THREE.Scene(); scene.background=new THREE.Color(0x120808);
@@ -135,32 +188,41 @@
         colliders.push({x,z:s*6,w:1.1,d:1.1});
     }});
 
-    // tableaux : paysage « vieux maître » généré
-    function tex(i,img){
+    // ===== CADRES : 12 emplacements remplis depuis la base =====
+    const hot=[], slots=[], paintMeshes=[];
+    // cartel par défaut (si pas de photo) : parchemin avec titre + auteur ; sinon la photo, recadrée "cover"
+    function wrap(g,text,x,y,maxW,lh){
+        let line='';const words=String(text).split(' ');
+        for(const w of words){const t=line?line+' '+w:w;if(g.measureText(t).width>maxW&&line){g.fillText(line,x,y);line=w;y+=lh;}else line=t;}
+        g.fillText(line,x,y);return y;
+    }
+    function texFor(item){
         const c=document.createElement('canvas');c.width=512;c.height=384;const g=c.getContext('2d');
-        const tx=new THREE.CanvasTexture(c),h=28+(i*13)%30;
-        const sky=g.createLinearGradient(0,0,0,230);sky.addColorStop(0,`hsl(${h+180},18%,22%)`);sky.addColorStop(1,`hsl(${h},65%,58%)`);
-        g.fillStyle=sky;g.fillRect(0,0,512,384);
-        const sx=100+(i*97)%320,sg=g.createRadialGradient(sx,200,0,sx,200,150);sg.addColorStop(0,'rgba(255,230,160,.9)');sg.addColorStop(1,'rgba(255,230,160,0)');
-        g.fillStyle=sg;g.fillRect(0,0,512,384);
-        for(let k=0;k<4;k++){
-            g.fillStyle=`hsl(${70+k*8},${22+k*3}%,${22-k*4}%)`;g.beginPath();g.moveTo(0,384);
-            for(let x=0;x<=512;x+=16)g.lineTo(x,210+k*38+Math.sin(x*.012+i+k*2)*(24-k*3));
-            g.lineTo(512,384);g.fill();
+        const tx=new THREE.CanvasTexture(c);
+        const bg=g.createLinearGradient(0,0,0,384);bg.addColorStop(0,'#e8d9b0');bg.addColorStop(1,'#c9b27a');
+        g.fillStyle=bg;g.fillRect(0,0,512,384);
+        g.strokeStyle='#8a6a2c';g.lineWidth=4;g.strokeRect(18,18,476,348);g.lineWidth=1;g.strokeRect(28,28,456,328);
+        g.fillStyle='#3a2a14';g.textAlign='center';
+        g.font='italic 28px Georgia';g.fillText(item.year||'',256,80);
+        g.font='bold 44px Georgia';const y=wrap(g,item.title,256,160,420,52);
+        g.font='italic 24px Georgia';wrap(g,item.author||'',256,y+60,420,30);
+        if(item.image){
+            const im=new Image();im.crossOrigin='anonymous';
+            im.onload=()=>{const s=Math.max(512/im.width,384/im.height),w=im.width*s,h=im.height*s;
+                g.drawImage(im,(512-w)/2,(384-h)/2,w,h);tx.needsUpdate=true;};
+            im.src=item.image;
         }
-        for(let k=0;k<3;k++){const tx0=60+((i+k)*149)%400;g.fillStyle='#1b1a0e';g.beginPath();g.ellipse(tx0,250+k*20,26,38,0,0,7);g.fill();g.fillRect(tx0-3,270+k*20,6,50);}
-        const v=g.createRadialGradient(256,192,120,256,192,340);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.6)');g.fillStyle=v;g.fillRect(0,0,512,384);
-        if(img){const im=new Image();im.crossOrigin='anonymous';im.onload=()=>{g.drawImage(im,0,0,512,384);tx.needsUpdate=true};im.src=img;}
         return tx;
     }
-    const hot=[];let n=0;
     function painting(x,z,rot){
-        const a=ARTWORKS[n];if(!a)return;
-        const g=new THREE.Group();g.position.set(x,2.9,z);g.rotation.y=rot;
+        const g=new THREE.Group();g.position.set(x,2.9,z);g.rotation.y=rot;g.visible=false;
         g.add(new THREE.Mesh(new THREE.BoxGeometry(3.9,3.1,.14),gold));
-        const inner=new THREE.Mesh(new THREE.BoxGeometry(3.45,2.65,.16),wood);g.add(inner);
-        const p=new THREE.Mesh(new THREE.PlaneGeometry(3.2,2.4),new THREE.MeshBasicMaterial({map:tex(n,a.image)}));p.position.z=.09;g.add(p);
-        scene.add(g);hot.push({x,z,title:a.title,rot,art:true});n++;
+        g.add(new THREE.Mesh(new THREE.BoxGeometry(3.45,2.65,.16),wood));
+        const mat=new THREE.MeshBasicMaterial({color:0xffffff});
+        const p=new THREE.Mesh(new THREE.PlaneGeometry(3.2,2.4),mat);p.position.z=.09;g.add(p);
+        scene.add(g);
+        const s={g,mat,item:null};p.userData.slot=s;slots.push(s);paintMeshes.push(p);
+        hot.push({x,z,rot,art:true,slot:s});
     }
     [-20,-10,0,10,20].forEach(x=>{painting(x,-D/2+.3,0);painting(x,D/2-.3,Math.PI);});
     painting(-W/2+.3,0,Math.PI/2);painting(W/2-.3,0,-Math.PI/2);
@@ -205,13 +267,32 @@
     [-14,0,14].forEach(chandelier);
 
     // ===== contrôles =====
-    let yaw=-Math.PI/2,pitch=0,locked=false;const keys={};
-    const info=document.getElementById('info'),labelEl=document.getElementById('label');
-    addEventListener('keydown',e=>keys[e.code]=true);addEventListener('keyup',e=>keys[e.code]=false);
+    let yaw=-Math.PI/2,pitch=0,locked=false,modalOpen=false;const keys={};
+    const $=id=>document.getElementById(id);
+    const info=$('info'),labelEl=$('label'),lt=$('lt'),la=$('la'),cross=$('cross');
+    addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Escape'&&modalOpen)closeModal(false);});
+    addEventListener('keyup',e=>keys[e.code]=false);
     const isTouch='ontouchstart' in window;
     info.addEventListener('click',()=>{info.style.display='none';if(!isTouch)renderer.domElement.requestPointerLock();});
-    document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===renderer.domElement;if(!locked&&!isTouch)info.style.display='flex';});
-    addEventListener('mousemove',e=>{if(!locked)return;yaw-=e.movementX*.0022;pitch=Math.max(-1.2,Math.min(1.2,pitch-e.movementY*.0022));});
+    document.addEventListener('pointerlockchange',()=>{
+        locked=document.pointerLockElement===renderer.domElement;
+        if(locked)free=false;
+        cross.style.display=locked?'block':'none';
+        if(!locked&&!isTouch&&!modalOpen)info.style.display='flex';
+    });
+    // free = capture de la souris refusée par le navigateur → on regarde en glissant, on survole/clique avec le curseur
+    let free=false,mx=0,my=0,drag=null;
+    document.addEventListener('pointerlockerror',()=>{free=true;info.style.display='none';});
+    addEventListener('mousemove',e=>{
+        mx=e.clientX;my=e.clientY;
+        if(locked){yaw-=e.movementX*.0022;pitch=Math.max(-1.2,Math.min(1.2,pitch-e.movementY*.0022));}
+        else if(free&&drag&&e.buttons){
+            const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+            if(Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)>4)drag.moved=true;
+            yaw-=dx*.004;pitch=Math.max(-1.2,Math.min(1.2,pitch-dy*.004));drag.x=e.clientX;drag.y=e.clientY;
+        }
+    });
+    addEventListener('mousedown',e=>{if(free&&e.target===renderer.domElement)drag={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,moved:false};});
     const tc={mv:null,lk:null,mx:0,my:0};
     addEventListener('touchstart',e=>{for(const c of e.changedTouches){const o={id:c.identifier,x:c.clientX,y:c.clientY};if(c.clientX<innerWidth/2)tc.mv=o;else tc.lk=o;}},{passive:true});
     addEventListener('touchmove',e=>{for(const c of e.changedTouches){
@@ -221,6 +302,51 @@
     addEventListener('touchend',e=>{for(const c of e.changedTouches){
         if(tc.mv&&c.identifier===tc.mv.id){tc.mv=null;tc.mx=tc.my=0;}if(tc.lk&&c.identifier===tc.lk.id)tc.lk=null;}},{passive:true});
     const blocked=(x,z)=>colliders.some(c=>Math.abs(x-c.x)<c.w/2+.4&&Math.abs(z-c.z)<c.d/2+.4);
+
+    // ===== survol (réticule au centre) + clic / toucher → modal =====
+    const ray=new THREE.Raycaster();
+    function pick(nx,ny){
+        ray.setFromCamera({x:nx,y:ny},camera);
+        const hit=ray.intersectObjects(paintMeshes).find(h=>h.object.userData.slot.item&&h.distance<14);
+        return hit?hit.object.userData.slot:null;
+    }
+    let hovered=null;
+    renderer.domElement.addEventListener('click',e=>{
+        if(locked&&hovered){openModal(hovered.item);return;}
+        if(free&&!(drag&&drag.moved)){const s=pick(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);if(s)openModal(s.item);}
+        drag=null;
+    });
+    let tp=null;const cv=renderer.domElement;
+    cv.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')tp={x:e.clientX,y:e.clientY,t:performance.now()};});
+    cv.addEventListener('pointerup',e=>{
+        if(e.pointerType!=='touch'||!tp)return;
+        if(Math.hypot(e.clientX-tp.x,e.clientY-tp.y)<10&&performance.now()-tp.t<350){
+            const s=pick(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);if(s)openModal(s.item);
+        }
+        tp=null;
+    });
+
+    // ===== MODAL =====
+    const modal=$('modal'),mimg=$('mimg'),mno=$('mnoimg');
+    function openModal(it){
+        $('mt').textContent=it.title;
+        $('ma').textContent=[it.author,it.year].filter(Boolean).join(' — ');
+        $('md').textContent=it.description||'';
+        if(it.image){mimg.src=it.image;mimg.style.display='block';mno.style.display='none';}
+        else{mimg.removeAttribute('src');mimg.style.display='none';mno.style.display='block';}
+        modalOpen=true;modal.classList.add('open');
+        if(document.pointerLockElement)document.exitPointerLock();
+        labelEl.style.display='none';
+    }
+    function closeModal(relock){
+        modal.classList.remove('open');modalOpen=false;
+        if(isTouch)return;
+        if(relock)renderer.domElement.requestPointerLock();else info.style.display='flex';
+    }
+    $('mx').onclick=()=>closeModal(true);
+    modal.addEventListener('click',e=>{if(e.target===modal)closeModal(true);});
+
+    // ===== boucle =====
     const clock=new THREE.Clock();
     (function loop(){
         requestAnimationFrame(loop);
@@ -228,37 +354,70 @@
         let f=(keys.KeyW||keys.KeyZ||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0);
         let s=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.KeyQ||keys.ArrowLeft?1:0);
         f-=Math.max(-1,Math.min(1,tc.my));s+=Math.max(-1,Math.min(1,tc.mx));
+        if(modalOpen){f=0;s=0;}
         const sp=(keys.ShiftLeft?6:3.3)*dt;
         const dx=(-Math.sin(yaw)*f+Math.cos(yaw)*s)*sp,dz=(-Math.cos(yaw)*f-Math.sin(yaw)*s)*sp;
         if(!blocked(camera.position.x+dx,camera.position.z))camera.position.x+=dx;
         if(!blocked(camera.position.x,camera.position.z+dz))camera.position.z+=dz;
         camera.rotation.set(pitch,yaw,0,'YXZ');
-        const nr=hot.find(h=>Math.hypot(h.x-camera.position.x,h.z-camera.position.z)<3.5);
-        labelEl.style.display=nr?'block':'none';if(nr)labelEl.textContent=nr.title;
+        camera.updateMatrixWorld();
+        hovered=modalOpen?null:(free&&!locked?pick(mx/innerWidth*2-1,-(my/innerHeight)*2+1):pick(0,0));
+        cross.classList.toggle('on',!!hovered);
+        renderer.domElement.style.cursor=(free&&hovered)?'pointer':'';
+        if(hovered){
+            lt.textContent=hovered.item.title;
+            la.textContent=[hovered.item.author,hovered.item.year].filter(Boolean).join(' — ');
+            labelEl.style.display='block';
+        }else{
+            const nr=modalOpen?null:hot.find(h=>!h.art&&Math.hypot(h.x-camera.position.x,h.z-camera.position.z)<3.5);
+            if(nr){lt.textContent=nr.title;la.textContent='';labelEl.style.display='block';}else labelEl.style.display='none';
+        }
         renderer.render(scene,camera);
     })();
     addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
 
+    // ===== chargement des inventions (base ou exemple) =====
+    let LIST=[],page=0;
+    const norm=o=>({title:o[FIELDS.title]||'Sans titre',author:o[FIELDS.author]||'',year:o[FIELDS.year]||'',description:o[FIELDS.description]||'',image:o[FIELDS.image]||null});
+    function showPage(p){
+        page=p;const off=p*slots.length;
+        slots.forEach((s,i)=>{
+            const it=LIST[off+i]||null;s.item=it;s.g.visible=!!it;
+            if(it){if(s.mat.map)s.mat.map.dispose();s.mat.map=texFor(it);s.mat.needsUpdate=true;}
+        });
+        buildMenu();
+    }
+    async function loadData(){
+        let raw=SAMPLE;
+        if(DB_URL){try{const r=await fetch(DB_URL);const d=await r.json();raw=Array.isArray(d)?d:(d.items||d.data||[]);}catch(e){console.warn('BDD indisponible, données d\'exemple utilisées',e);}}
+        LIST=raw.map(norm);
+        $('nextBtn').style.display=LIST.length>slots.length?'':'none';
+        showPage(0);
+    }
+
     // ===== NAVBAR =====
-    const nav=document.getElementById('nav'),ddm=document.getElementById('ddm'),ddb=document.getElementById('ddb');
+    const nav=$('nav'),ddm=$('ddm'),ddb=$('ddb');
     ['touchstart','touchmove','touchend'].forEach(t=>nav.addEventListener(t,e=>e.stopPropagation(),{passive:true}));
     function goTo(x,z,newYaw){camera.position.set(x,1.7,z);yaw=newYaw;pitch=0;}
-    hot.filter(h=>h.art).forEach(h=>{
-        const b=document.createElement('button');b.textContent=h.title;
-        b.onclick=()=>{ // se place face au tableau, à 4,6 m
-            goTo(h.x+Math.sin(h.rot)*4.6,h.z+Math.cos(h.rot)*4.6,h.rot);ddm.classList.remove('open');
-        };
-        ddm.appendChild(b);
-    });
+    function buildMenu(){
+        ddm.innerHTML='';
+        hot.filter(h=>h.art&&h.slot.item).forEach(h=>{
+            const b=document.createElement('button');b.textContent=h.slot.item.title;
+            b.onclick=()=>{goTo(h.x+Math.sin(h.rot)*4.6,h.z+Math.cos(h.rot)*4.6,h.rot);ddm.classList.remove('open');};
+            ddm.appendChild(b);
+        });
+    }
     ddb.onclick=e=>{e.stopPropagation();ddm.classList.toggle('open');};
     document.addEventListener('click',()=>ddm.classList.remove('open'));
+    $('nextBtn').onclick=()=>showPage((page+1)%Math.ceil(LIST.length/slots.length));
     nav.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{
         const a=b.dataset.a;
         if(a==='start')goTo(-21,0,-Math.PI/2);
         else if(a==='help'){if(document.pointerLockElement)document.exitPointerLock();info.style.display='flex';}
         else if(a==='fs'){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();}
     });
+
+    loadData();
 </script>
-<script src="horloge.js" data-era="past"></script>
 </body>
 </html>
