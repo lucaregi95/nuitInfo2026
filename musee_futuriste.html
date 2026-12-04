@@ -283,7 +283,7 @@
     addEventListener('touchend',e=>{for(const c of e.changedTouches){
         if(tc.mv&&c.identifier===tc.mv.id){tc.mv=null;tc.mx=tc.my=0;}if(tc.lk&&c.identifier===tc.lk.id)tc.lk=null;}},{passive:true});
     const blocked=(x,z)=>Math.abs(z)>HALF-.9||colliders.some(c=>Math.abs(x-c.x)<c.w/2+.4&&Math.abs(z-c.z)<c.d/2+.4);
-    NavMusee.init({nom:"Vaisseau-musée Odyssée",hot,depart:[0,8,0],bloque:blocked,info,
+    NavMusee.init({theme:'futuriste',nom:"Vaisseau-musée Odyssée",hot,depart:[0,8,0],bloque:blocked,info,
         aller:(x,z,y)=>{camera.position.set(x,1.7,z);yaw=y;pitch=0;}});
     const clock=new THREE.Clock();
     (function loop(){
