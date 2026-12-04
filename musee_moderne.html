@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Musée d'art contemporain</title>
+    <style>
+        html,body{margin:0;height:100%;overflow:hidden;background:#e9e7e2;font-family:"Helvetica Neue",Helvetica,Arial,system-ui,sans-serif;color:#111}
+        canvas{display:block}
+        #info{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(244,243,239,.86);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);cursor:pointer;z-index:5}
+        #info .card{max-width:520px;padding:40px 44px;text-align:left}
+        #info .kicker{font-size:11px;letter-spacing:.28em;text-transform:uppercase;color:#6b6b6b;margin-bottom:18px}
+        #info h1{margin:0;font-size:46px;line-height:1.02;font-weight:700;letter-spacing:-.02em}
+        #info h1 span{display:block;font-weight:300}
+        #info .sub{margin:16px 0 28px;font-size:15px;color:#444;line-height:1.5}
+        #info .keys{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;font-size:13px;color:#333;border-top:1px solid #111;padding-top:16px}
+        #info .keys b{font-weight:600}
+        #info .go{margin-top:28px;display:inline-block;background:#111;color:#fff;padding:12px 22px;font-size:12px;letter-spacing:.2em;text-transform:uppercase}
+        #dot{position:fixed;left:50%;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;background:rgba(255,255,255,.9);box-shadow:0 0 0 1px rgba(0,0,0,.35);pointer-events:none}
+        #label{position:fixed;left:28px;bottom:28px;max-width:320px;background:rgba(255,255,255,.94);padding:16px 20px 18px;border-left:3px solid #111;display:none;box-shadow:0 8px 30px rgba(0,0,0,.12)}
+        #label .t{font-size:17px;font-weight:700;letter-spacing:-.01em}
+        #label .a{font-size:13px;margin-top:4px}
+        #label .m{font-size:11px;color:#777;margin-top:2px;letter-spacing:.04em}
+        #label .d{font-size:12.5px;color:#333;margin-top:10px;line-height:1.45}
+        #brand{position:fixed;right:24px;top:20px;font-size:11px;letter-spacing:.3em;text-transform:uppercase;color:#111;mix-blend-mode:difference;color:#fff;pointer-events:none}
+    </style>
+</head>
+<body>
+<div id="info"><div class="card">
+    <div class="kicker">Ouverture · 2026</div>
+    <h1>Musée<span>d'art contemporain</span></h1>
+    <p class="sub">Un atrium baigné de lumière, deux galeries blanches, une salle immersive et un jardin à perte de vue.</p>
+    <div class="keys">
+        <b>Ordinateur</b><span>ZQSD / flèches pour marcher · souris pour regarder · Maj pour courir · Échap pour quitter</span>
+        <b>Mobile</b><span>glissez à gauche pour avancer, à droite pour regarder</span>
+        <b>Cartels</b><span>approchez-vous d'une œuvre pour lire sa notice</span>
+    </div>
+    <div class="go">Entrer</div>
+</div></div>
+<div id="dot"></div>
+<div id="brand">MAC — Musée d'art contemporain</div>
+<div id="label"><div class="t"></div><div class="a"></div><div class="m"></div><div class="d"></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+    // ====== CONFIG : vos œuvres (24 emplacements). image = URL (même domaine ou CORS autorisé) ======
+    const TITRES=["Lumière d'octobre","Champ #4","Sans titre (bleu)","Ligne de partage","Après la pluie","Fréquence","Signal faible","Archipel",
+        "Horizon variable","Murmure","Trame","Plein jour","Écho","Topographie","Ce qui reste","Vertical",
+        "Sous la surface","Densité","Lent","Soleil noir","Respiration","Le seuil","Bruit blanc","Constellation"];
+    const ARTWORKS = TITRES.map((t,i)=>({title:t, artist:"Artiste à définir", year:"2026", desc:"Acrylique sur toile. Collection permanente.", image:null}));
+    // ================================================================================================
+
+    const W=60, D=36, H=8;
+    const scene=new THREE.Scene();
+    scene.fog=new THREE.Fog(0xdde4e8,70,320);
+    const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,900);
+    camera.position.set(0,1.7,13);
+    const renderer=new THREE.WebGLRenderer({antialias:true});
+    renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+    renderer.setSize(innerWidth,innerHeight);
+    renderer.outputEncoding=THREE.sRGBEncoding;
+    renderer.toneMapping=THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure=.82;
+    renderer.shadowMap.enabled=true;
+    renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+    document.body.appendChild(renderer.domElement);
+
+    // hasard reproductible (le musée est identique à chaque visite)
+    let seed=7; const rnd=()=>((seed=(seed*16807)%2147483647)-1)/2147483646;
+    const SRGB=t=>{t.encoding=THREE.sRGBEncoding;return t;};
+    const canvas=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return [c,c.getContext('2d')];};
+
+    // ---------- lumière : soleil zénithal + ciel ----------
+    const hemi=new THREE.HemisphereLight(0xf3f6ff,0xb9b1a4,.32); scene.add(hemi);
+    const sun=new THREE.DirectionalLight(0xfff1dc,1.35);
+    sun.position.set(-18,45,-26); sun.target.position.set(0,0,0); scene.add(sun,sun.target);
+    sun.castShadow=true; sun.shadow.mapSize.set(2048,2048);
+    Object.assign(sun.shadow.camera,{left:-38,right:38,top:30,bottom:-30,near:5,far:120});
+    sun.shadow.bias=-.0004; sun.shadow.normalBias=.02;
+
+    const colliders=[];
+    function box(x,y,z,w,h,d,mat,col=false,cast=true){
+        const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+        m.position.set(x,y,z); m.castShadow=cast; m.receiveShadow=true; scene.add(m);
+        if(col) colliders.push({x,z,w,d}); return m;
+    }
+    const std=(c,r=.9,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
+    const white=std(0xeeede8,.95), grey=std(0xdfddd7,.95), black=std(0x18181a,.5,.2);
+    const steel=std(0xeeeeee,.06,1), brushed=std(0xb9b9b6,.28,1);
+    const glass=new THREE.MeshStandardMaterial({color:0xd6e6ec,roughness:.02,metalness:.1,transparent:true,opacity:.05,depthWrite:false,envMapIntensity:.6});
+    const glow=new THREE.MeshBasicMaterial({color:0xf4f7fb,toneMapped:false});
+
+    // ---------- textures procédurales ----------
+    function concrete(){                         // béton ciré, dalles de 2 m
+        const [c,g]=canvas(1024,1024);
+        g.fillStyle='#9e9b95';g.fillRect(0,0,1024,1024);
+        for(let k=0;k<60;k++){const x=rnd()*1024,y=rnd()*1024,r=60+rnd()*220,gr=g.createRadialGradient(x,y,0,x,y,r);
+            const v=rnd()<.5?'255,255,250':'90,86,80';gr.addColorStop(0,`rgba(${v},.07)`);gr.addColorStop(1,`rgba(${v},0)`);g.fillStyle=gr;g.fillRect(x-r,y-r,2*r,2*r);}
+        for(let k=0;k<26000;k++){g.fillStyle=`rgba(${rnd()<.5?'60,58,55':'250,248,244'},${.05+rnd()*.12})`;g.fillRect(rnd()*1024,rnd()*1024,1+rnd()*1.5,1+rnd()*1.5);}
+        g.strokeStyle='rgba(70,66,60,.35)';g.lineWidth=2;
+        [0,512].forEach(p=>{g.beginPath();g.moveTo(p+1,0);g.lineTo(p+1,1024);g.stroke();g.beginPath();g.moveTo(0,p+1);g.lineTo(1024,p+1);g.stroke();});
+        const t=SRGB(new THREE.CanvasTexture(c)); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(W/4,D/4);
+        t.anisotropy=renderer.capabilities.getMaxAnisotropy(); return t;
+    }
+    function oakTex(){
+        const [c,g]=canvas(512,128);
+        g.fillStyle='#b98f62';g.fillRect(0,0,512,128);
+        for(let k=0;k<90;k++){g.strokeStyle=`rgba(${rnd()<.5?'120,82,48':'220,184,140'},${.15+rnd()*.25})`;g.lineWidth=.5+rnd()*1.6;
+            const y=rnd()*128;g.beginPath();g.moveTo(0,y);for(let x=0;x<=512;x+=32)g.lineTo(x,y+Math.sin(x*.01+k)*3);g.stroke();}
+        return SRGB(new THREE.CanvasTexture(c));
+    }
+    function grassTex(){
+        const [c,g]=canvas(256,256);g.fillStyle='#6f8a4a';g.fillRect(0,0,256,256);
+        for(let k=0;k<9000;k++){g.fillStyle=`hsla(${80+rnd()*30},${30+rnd()*25}%,${25+rnd()*25}%,.5)`;g.fillRect(rnd()*256,rnd()*256,1,2+rnd()*3);}
+        const t=SRGB(new THREE.CanvasTexture(c));t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(80,80);return t;
+    }
+    function pool(){                              // halo d'éclairage d'une œuvre
+        const [c,g]=canvas(256,256),r=g.createRadialGradient(128,118,0,128,128,128);
+        r.addColorStop(0,'rgba(255,236,205,1)');r.addColorStop(.55,'rgba(255,236,205,.45)');r.addColorStop(1,'rgba(255,236,205,0)');
+        g.fillStyle=r;g.fillRect(0,0,256,256);return SRGB(new THREE.CanvasTexture(c));
+    }
+    const oak=new THREE.MeshStandardMaterial({map:oakTex(),roughness:.55});
+    const poolMat=new THREE.MeshBasicMaterial({map:pool(),transparent:true,opacity:.28,blending:THREE.AdditiveBlending,depthWrite:false});
+
+    // ---------- extérieur : ciel, jardin, bassin, ville au loin ----------
+    {
+        const [c,g]=canvas(16,512),gr=g.createLinearGradient(0,0,0,512);
+        gr.addColorStop(0,'#5d8fc7');gr.addColorStop(.42,'#a9c8e6');gr.addColorStop(.5,'#e4ecf0');gr.addColorStop(1,'#d9dfe0');
+        g.fillStyle=gr;g.fillRect(0,0,16,512);
+        scene.add(new THREE.Mesh(new THREE.SphereGeometry(600,32,16),new THREE.MeshBasicMaterial({map:SRGB(new THREE.CanvasTexture(c)),side:THREE.BackSide,fog:false})));
+        const ground=new THREE.Mesh(new THREE.PlaneGeometry(900,900),new THREE.MeshStandardMaterial({map:grassTex(),roughness:1}));
+        ground.rotation.x=-Math.PI/2;ground.position.y=-.08;ground.receiveShadow=true;scene.add(ground);
+        box(0,-.05,0,W+16,.06,D+20,std(0xcdc8bd,.9),false,false);                 // parvis en pierre
+        box(0,-.03,-31,28,.04,9,new THREE.MeshStandardMaterial({color:0x22313a,roughness:.04,metalness:.6}),false,false); // bassin miroir
+        box(0,-.045,-31,29.2,.04,10.2,std(0xd8d3c8,.8),false,false);
+        for(let k=0;k<26;k++){                                                       // skyline
+            const a=(rnd()-.5)*1.3+(k%2?Math.PI:0),r=220+rnd()*90,h=15+rnd()*55,w=12+rnd()*20;
+            const b=box(Math.sin(a)*r,h/2,-Math.cos(a)*r,w,h,w,std(0xa9b6bf,.9),false,false);b.receiveShadow=false;
+        }
+    }
+    function tree(x,z,s=1,planter=false,col=0x6f8a4f){
+        const g=new THREE.Group();g.position.set(x,0,z);g.scale.setScalar(s);scene.add(g);
+        if(planter){const p=new THREE.Mesh(new THREE.CylinderGeometry(.9,.8,.8,32),std(0x9d9a94,.9));p.position.y=.4;p.castShadow=p.receiveShadow=true;g.add(p);
+            const soil=new THREE.Mesh(new THREE.CylinderGeometry(.84,.84,.02,32),std(0x3a3027,1));soil.position.y=.78;g.add(soil);colliders.push({x,z,w:1.8*s,d:1.8*s});}
+        const base=planter?.78:0;
+        const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.07,.13,2.4,8),std(0x5e5247,.9));trunk.position.y=base+1.2;trunk.rotation.z=.08;trunk.castShadow=true;g.add(trunk);
+        const leaf=new THREE.MeshStandardMaterial({color:col,roughness:.85,flatShading:true});
+        for(let k=0;k<7;k++){const m=new THREE.Mesh(new THREE.IcosahedronGeometry(.55+rnd()*.35,1),leaf);
+            m.position.set((rnd()-.5)*1.3,base+2.3+rnd()*1.1,(rnd()-.5)*1.3);m.castShadow=true;g.add(m);}
+    }
+    for(let k=0;k<34;k++){const x=(rnd()-.5)*110,z=-24-rnd()*45;if(Math.abs(x)<16&&z>-37)continue;tree(x,z,1.4+rnd()*1.1,false,0x5f7d44+((rnd()*20|0)<<8));}
+    [-26,-18,-10,10,18,26].forEach(x=>tree(x,25,1.6));
+
+    // ---------- bâtiment ----------
+    const floorMat=new THREE.MeshStandardMaterial({map:concrete(),roughness:.3,metalness:0});
+    box(0,-.05,0,W,.1,D,floorMat,false,false);
+    box(0,H+.1,0,W,.2,D,white,false,false);
+
+    // murs extérieurs : façade vitrée sur l'atrium (nord + entrée sud), murs pleins ailleurs
+    [-1,1].forEach(s=>{
+        [-20,20].forEach(x=>{box(x,H/2,s*D/2,20,H,.4,white,true);box(x,.05,s*(D/2-.21),20,.1,.03,black,false,false);});
+        // vitrage + meneaux
+        const g=new THREE.Mesh(new THREE.BoxGeometry(20,H,.06),glass);g.position.set(0,H/2,s*D/2);scene.add(g);colliders.push({x:0,z:s*D/2,w:20,d:.4});
+        for(let x=-10;x<=10;x+=2.5)box(x,H/2,s*D/2,.07,H,.18,black);
+        box(0,2.9,s*D/2,20,.06,.16,black);box(0,.04,s*D/2,20,.08,.2,black);box(0,H-.05,s*D/2,20,.1,.2,black);
+    });
+    box(-W/2,H/2,0,.4,H,D,white,true); box(W/2,H/2,0,.4,H,D,white,true);
+    // cloisons x = ±10, grandes baies de 6 m (hauteur 5,4 m)
+    const dw=6, seg=(D-dw)/2;
+    [-10,10].forEach(x=>{
+        box(x,H/2,-(dw/2+seg/2),.4,H,seg,white,true);
+        box(x,H/2,(dw/2+seg/2),.4,H,seg,white,true);
+        box(x,H-1.3,0,.4,2.6,dw,white);
+    });
+    // cimaises libres dans les galeries
+    [-20,20].forEach(x=>box(x,(H-2.4)/2,0,.3,H-2.4,16,grey,true));
+
+    // plafond de l'atrium : verrière à caissons
+    box(0,H-.02,0,19.6,.02,35.6,glow,false,false);
+    for(let x=-10;x<=10;x+=2.5)box(x,H-.2,0,.12,.36,D,white,false,false);
+    for(let z=-18;z<=18;z+=3)box(0,H-.2,z,20,.36,.12,white,false,false);
+    // galeries : sheds lumineux + rails de spots
+    [-20,20].forEach(cx=>{
+        [-11,0,11].forEach(z=>{box(cx,H-.02,z,18.6,.02,1.8,glow,false,false);box(cx,H-.35,z-1,18.6,.7,.08,white,false,false);box(cx,H-.35,z+1,18.6,.7,.08,white,false,false);});
+        [-15.4,15.4,-5.5,5.5].forEach(z=>{
+            box(cx,H-.9,z,19,.05,.05,black,false,false);
+            for(let x=cx-8;x<=cx+8;x+=4){
+                const sp=new THREE.Group();sp.position.set(x,H-.95,z);
+                const c=new THREE.Mesh(new THREE.CylinderGeometry(.08,.1,.28,14),black);c.rotation.x=(z>0?-1:1)*(Math.abs(z)>10?.7:.6);c.position.y=-.14;sp.add(c);
+                const lens=new THREE.Mesh(new THREE.CircleGeometry(.075,14),new THREE.MeshBasicMaterial({color:0xfff2d6}));
+                lens.position.set(0,-.26,(z>0?1:-1)*.1);lens.rotation.x=Math.PI/2+(z>0?-1:1)*(Math.abs(z)>10?-.7:-.6);sp.add(lens);
+                scene.add(sp);
+            }
+        });
+    });
+    // lumière d'appoint dans les galeries
+    [-20,20].forEach(x=>{const l=new THREE.PointLight(0xfff3e2,.35,26,1.6);l.position.set(x,H-1.5,0);scene.add(l);});
+
+    // ---------- œuvres : toiles flottantes sans cadre ----------
+    function tex(i,img){
+        const [c,g]=canvas(512,384); const tx=SRGB(new THREE.CanvasTexture(c));
+        const h=(i*67)%360, R=k=>rnd()*k;
+        g.fillStyle='#f3f0ea';g.fillRect(0,0,512,384);
+        switch(i%6){
+            case 0:{ // champs colorés
+                g.fillStyle=`hsl(${h},45%,30%)`;g.fillRect(0,0,512,384);
+                [[30,30,452,170],[30,214,452,140]].forEach(([x,y,w,hh],k)=>{g.filter='blur(6px)';g.fillStyle=`hsl(${(h+20+k*25)%360},${60-k*10}%,${48+k*8}%)`;g.fillRect(x,y,w,hh);g.filter='none';});
+                break;}
+            case 1:{ // formes géométriques
+                g.fillStyle=`hsl(${h},25%,90%)`;g.fillRect(0,0,512,384);
+                const cols=['#e0412b','#1f3fa3','#f2b705','#111'];
+                for(let k=0;k<6;k++){g.fillStyle=cols[(i+k)%4];const x=60+R(390),y=50+R(280),r=30+R(90);
+                    g.beginPath();k%2?g.arc(x,y,r,0,Math.PI*(k%3?1:2)):g.rect(x-r,y-r/2,r*1.6,r);g.fill();}
+                break;}
+            case 2:{ // geste
+                g.lineCap='round';
+                for(let k=0;k<26;k++){g.strokeStyle=k%7?'rgba(20,20,20,.75)':`hsl(${h},70%,45%)`;g.lineWidth=2+R(14);
+                    g.beginPath();g.moveTo(R(512),R(384));g.bezierCurveTo(R(512),R(384),R(512),R(384),R(512),R(384));g.stroke();}
+                break;}
+            case 3:{ // dégradé doux
+                for(let k=0;k<5;k++){const x=R(512),y=R(384),r=180+R(200),gr=g.createRadialGradient(x,y,0,x,y,r);
+                    gr.addColorStop(0,`hsla(${(h+k*40)%360},80%,62%,.9)`);gr.addColorStop(1,`hsla(${(h+k*40)%360},80%,62%,0)`);g.fillStyle=gr;g.fillRect(0,0,512,384);}
+                for(let k=0;k<5000;k++){g.fillStyle=`rgba(255,255,255,${R(.12)})`;g.fillRect(R(512),R(384),1,1);}
+                break;}
+            case 4:{ // trame de points
+                g.fillStyle='#141414';g.fillRect(0,0,512,384);
+                for(let x=16;x<512;x+=24)for(let y=16;y<384;y+=24){const d=Math.hypot(x-256,y-192),r=2+7*(.5+.5*Math.sin(d*.03+i));
+                    g.fillStyle=`hsl(${(h+d*.3)%360},70%,${55+r*2}%)`;g.beginPath();g.arc(x,y,r,0,7);g.fill();}
+                break;}
+            default:{ // monochrome minimal
+                g.fillStyle=`hsl(${h},18%,${i%4?82:16}%)`;g.fillRect(0,0,512,384);
+                g.fillStyle=`hsl(${(h+180)%360},80%,50%)`;g.fillRect(250+R(30),40,4,304);
+            }
+        }
+        if(img){const im=new Image();im.crossOrigin='anonymous';im.onload=()=>{g.drawImage(im,0,0,512,384);tx.needsUpdate=true};im.src=img;}
+        return tx;
+    }
+    const hot=[]; let n=0; const canvasSide=std(0xf4f2ec,.9);
+    function painting(x,z,rot){
+        const a=ARTWORKS[n]; if(!a) return;
+        const s=[1,1.18,.9,1.3][n%4];
+        const g=new THREE.Group(); g.position.set(x,2.55+(s-1)*.6,z); g.rotation.y=rot;
+        const body=new THREE.Mesh(new THREE.BoxGeometry(3.2*s,2.4*s,.05),canvasSide);body.castShadow=true;g.add(body);
+        const p=new THREE.Mesh(new THREE.PlaneGeometry(3.2*s,2.4*s),new THREE.MeshBasicMaterial({map:tex(n,a.image),toneMapped:false}));
+        p.position.z=.026; g.add(p);
+        const halo=new THREE.Mesh(new THREE.PlaneGeometry(5.2*s,4.6*s),poolMat);halo.position.set(0,.35,-.045);g.add(halo);
+        scene.add(g); hot.push({x,z,r:3.5,...a,meta:[a.artist,a.year].filter(Boolean)}); n++;
+    }
+    const e=.25;
+    [-26,-20,-14,14,20,26].forEach(x=>{painting(x,-D/2+e,0);painting(x,D/2-e,Math.PI);});    // 12
+    [-20,20].forEach(x=>[-4,4].forEach(z=>{painting(x+.2,z,Math.PI/2);painting(x-.2,z,-Math.PI/2);})); // 8
+    [-10,10].forEach(x=>[-10,10].forEach(z=>painting(x-Math.sign(x)*e,z,-Math.sign(x)*Math.PI/2))); // 4 (côté atrium)
+
+    // ---------- salle immersive : mur LED animé (galerie ouest) ----------
+    const [led,lg]=canvas(512,256), ledTex=SRGB(new THREE.CanvasTexture(led));
+    box(-W/2+.32,2.9,0,.2,5,10.4,black,false,false);
+    const ledScreen=new THREE.Mesh(new THREE.PlaneGeometry(10,4.6),new THREE.MeshBasicMaterial({map:ledTex,toneMapped:false}));
+    ledScreen.position.set(-W/2+.43,2.9,0);ledScreen.rotation.y=Math.PI/2;scene.add(ledScreen);
+    const ledLight=new THREE.PointLight(0x8866ff,.9,16,1.5);ledLight.position.set(-W/2+3,2.6,0);scene.add(ledLight);
+    function drawLED(t){
+        lg.globalCompositeOperation='source-over';lg.fillStyle='rgba(6,6,14,.18)';lg.fillRect(0,0,512,256);
+        lg.globalCompositeOperation='lighter';
+        for(let k=0;k<7;k++){
+            const x=256+Math.sin(t*.27+k*1.7)*220,y=128+Math.cos(t*.21+k*2.3)*95,r=55+35*Math.sin(t*.5+k),hh=(t*14+k*52)%360;
+            const gr=lg.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,`hsla(${hh},95%,60%,.28)`);gr.addColorStop(1,`hsla(${hh},95%,50%,0)`);
+            lg.fillStyle=gr;lg.fillRect(x-r,y-r,2*r,2*r);
+        }
+        lg.strokeStyle='rgba(255,255,255,.08)';lg.lineWidth=1;lg.beginPath();
+        for(let x=0;x<=512;x+=8)lg.lineTo(x,128+Math.sin(x*.02+t*1.3)*60*Math.sin(t*.4));lg.stroke();
+        ledTex.needsUpdate=true;ledLight.color.setHSL(((t*14)%360)/360,.7,.55);
+    }
+    hot.push({x:-26,z:0,r:4.5,title:"Flux",meta:["Installation numérique","2026"],desc:"Mur LED génératif, durée infinie. L'image ne se répète jamais."});
+
+    // ---------- néon (galerie est) ----------
+    {
+        const [c,g]=canvas(1024,256);g.textAlign='center';g.textBaseline='middle';g.font='300 120px "Helvetica Neue",Helvetica,Arial,sans-serif';
+        for(const [b,col] of [[40,'rgba(255,90,170,.9)'],[16,'rgba(255,150,210,1)'],[0,'#fff3fb']]){g.shadowBlur=b;g.shadowColor=col;g.fillStyle=col;g.fillText('ici, maintenant',512,128);}
+        const m=new THREE.Mesh(new THREE.PlaneGeometry(9,2.25),new THREE.MeshBasicMaterial({map:SRGB(new THREE.CanvasTexture(c)),transparent:true,toneMapped:false}));
+        m.position.set(W/2-.22,3.6,0);m.rotation.y=-Math.PI/2;scene.add(m);
+        const l=new THREE.PointLight(0xff5fae,.6,10,1.6);l.position.set(W/2-1.2,3.6,0);scene.add(l);
+        hot.push({x:26,z:0,r:4.5,title:"Ici, maintenant",meta:["Néon","2026"],desc:"Tube de verre, gaz néon. Une phrase qui ne vaut qu'au moment où on la lit."});
+    }
+
+    // ---------- sculptures ----------
+    const spin=[];
+    function smoothNormals(geo){        // supprime la couture des sphères déformées
+        geo.computeVertexNormals();const p=geo.attributes.position,nn=geo.attributes.normal,map={};
+        for(let i=0;i<p.count;i++){const k=[p.getX(i),p.getY(i),p.getZ(i)].map(v=>v.toFixed(4)).join();(map[k]=map[k]||[]).push(i);}
+        const v=new THREE.Vector3();
+        for(const ids of Object.values(map)){if(ids.length<2)continue;v.set(0,0,0);ids.forEach(i=>v.add(new THREE.Vector3(nn.getX(i),nn.getY(i),nn.getZ(i))));v.normalize();ids.forEach(i=>nn.setXYZ(i,v.x,v.y,v.z));}
+    }
+    { // atrium : forme organique en acier poli
+        const g=new THREE.SphereGeometry(1,128,96),p=g.attributes.position,v=new THREE.Vector3();
+        for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).normalize();
+            const d=1+.22*Math.sin(v.x*2.6+1)*Math.cos(v.y*2.2)+.14*Math.sin(v.z*3.4+v.y*2)+.25*Math.max(0,-v.y);
+            p.setXYZ(i,v.x*d*1.25,v.y*d*1.05,v.z*d);}
+        smoothNormals(g);
+        box(0,.15,-8,3.2,.3,3.2,white,true);
+        const m=new THREE.Mesh(g,steel);m.position.set(0,1.36,-8);m.castShadow=true;scene.add(m);spin.push([m,.12]);
+        hot.push({x:0,z:-8,r:3.8,title:"Goutte",meta:["Acier inoxydable poli miroir","2026"],desc:"Le reflet du visiteur et du jardin fait partie de l'œuvre."});
+    }
+    { // atrium : mobile suspendu
+        const mob=new THREE.Group();mob.position.set(0,H-.3,3);scene.add(mob);
+        const wire=(len)=>{const w=new THREE.Mesh(new THREE.CylinderGeometry(.006,.006,len,4),black);w.position.y=-len/2;return w;};
+        const disc=(r,col)=>{const d=new THREE.Mesh(new THREE.CylinderGeometry(r,r,.02,40),std(col,.55));d.rotation.x=Math.PI/2;d.castShadow=true;return d;};
+        mob.add(wire(1.6));
+        const a1=new THREE.Group();a1.position.y=-1.6;mob.add(a1);
+        const rod=(L)=>{const r=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,L,6),black);r.rotation.z=Math.PI/2;return r;};
+        a1.add(rod(4.4));
+        const d1=disc(.55,0xd8392b);d1.position.set(-2.2,-.6,0);a1.add(d1);
+        const w1=wire(.6);w1.position.x=-2.2;a1.add(w1);
+        const a2=new THREE.Group();a2.position.set(2.2,-.7,0);a1.add(a2);
+        const w2=wire(.7);w2.position.y=.7;a2.add(w2);
+        a2.add(rod(2.6));
+        const d2=disc(.35,0x111111);d2.position.set(1.3,-.4,0);a2.add(d2);
+        const d3=disc(.42,0xf0b400);d3.position.set(-1.3,-.5,0);a2.add(d3);
+        [[1.3,.4],[-1.3,.5]].forEach(([x,l])=>{const w=wire(l);w.position.x=x;a2.add(w);});
+        spin.push([a1,.18],[a2,-.35]);
+        hot.push({x:0,z:3,r:2.6,title:"Équilibre",meta:["Mobile, acier peint","2026"],desc:"Les formes tournent au gré de l'air de l'atrium."});
+    }
+    { // galerie ouest : totem de blocs
+        const g=new THREE.Group();g.position.set(-14,0,-10);scene.add(g);
+        [[1.4,.9,0xb5532f,.2],[1.1,.8,0xd69a2d,-.35],[.9,.9,0x1c1c1c,.5],[.7,.6,0xe9e4da,-.15]].reduce((y,[s,h,col,r])=>{
+            const m=new THREE.Mesh(new THREE.BoxGeometry(s,h,s),std(col,.8));m.position.y=y+h/2;m.rotation.y=r;m.castShadow=m.receiveShadow=true;g.add(m);return y+h;},0);
+        colliders.push({x:-14,z:-10,w:1.6,d:1.6});
+        hot.push({x:-14,z:-10,r:3,title:"Strates",meta:["Béton pigmenté","2026"],desc:"Quatre blocs empilés, chacun légèrement décalé du précédent."});
+    }
+    { // galerie est : anneau
+        box(14,.12,10,2,.24,2,white,true);
+        const ring=new THREE.Mesh(new THREE.TorusGeometry(1.15,.11,24,120),brushed);ring.position.set(14,1.5,10);ring.castShadow=true;scene.add(ring);
+        const ball=new THREE.Mesh(new THREE.SphereGeometry(.32,32,24),std(0xc8321f,.4));ball.position.set(14,1.5,10);ball.castShadow=true;scene.add(ball);
+        spin.push([ring,.25]);
+        hot.push({x:14,z:10,r:3,title:"Orbite",meta:["Acier brossé, résine","2026"],desc:"Un anneau qui tourne lentement autour d'un point fixe."});
+    }
+
+    // ---------- mobilier : bancs en chêne, accueil, plantes ----------
+    const bench=(x,z,w,d)=>{box(x,.42,z,w,.08,d,oak,true);box(x,.2,z,w-.4,.36,d-.2,black);};
+    bench(-4.5,-2.5,4,.8);bench(4.5,-2.5,4,.8);bench(-14,10,3.2,.8);bench(14,-10,3.2,.8);bench(-25,0,.8,3.4);bench(25,0,.8,3.4);
+    { // banque d'accueil
+        box(-6,.55,12.5,4.6,1.1,1,white,true);box(-6,1.12,12.5,4.8,.05,1.15,oak);
+        const [c,g]=canvas(512,64);g.fillStyle='#111';g.font='700 34px "Helvetica Neue",Arial';g.textBaseline='middle';g.fillText('MAC',16,34);
+        g.font='300 22px "Helvetica Neue",Arial';g.fillText("musée d'art contemporain",110,35);
+        const sign=new THREE.Mesh(new THREE.PlaneGeometry(4,.5),new THREE.MeshBasicMaterial({map:SRGB(new THREE.CanvasTexture(c)),transparent:true}));
+        sign.position.set(-6,.7,12.5-.505);sign.rotation.y=Math.PI;scene.add(sign);
+    }
+    tree(-8.2,-15.6,1.15,true,0x7b8a58);tree(8.2,-15.6,1.15,true,0x7b8a58);tree(8,14,.95,true,0x6f8a4f);
+
+    // ---------- reflets : carte d'environnement captée depuis l'atrium ----------
+    {
+        const rt=new THREE.WebGLCubeRenderTarget(256,{generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter,encoding:THREE.sRGBEncoding});
+        const cc=new THREE.CubeCamera(.1,700,rt);cc.position.set(0,2,-4);scene.add(cc);cc.update(renderer,scene);
+        const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromCubemap(rt.texture).texture;
+        [white,grey,canvasSide,floorMat].forEach(m=>m.envMapIntensity=.3);
+    }
+
+    // ---------- contrôles ----------
+    let yaw=0,pitch=0,locked=false; const keys={};
+    const info=document.getElementById('info'), labelEl=document.getElementById('label');
+    const [lt,la,lm,ld]=['.t','.a','.m','.d'].map(s=>labelEl.querySelector(s));
+    addEventListener('keydown',e=>keys[e.code]=true); addEventListener('keyup',e=>keys[e.code]=false);
+    const isTouch='ontouchstart' in window;
+    info.addEventListener('click',()=>{info.style.display='none'; if(!isTouch) renderer.domElement.requestPointerLock();});
+    document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===renderer.domElement; if(!locked&&!isTouch) info.style.display='flex';});
+    addEventListener('mousemove',e=>{if(!locked)return; yaw-=e.movementX*.0022; pitch=Math.max(-1.2,Math.min(1.2,pitch-e.movementY*.0022));});
+    const tc={mv:null,lk:null,mx:0,my:0};
+    addEventListener('touchstart',e=>{for(const c of e.changedTouches){const o={id:c.identifier,x:c.clientX,y:c.clientY}; if(c.clientX<innerWidth/2)tc.mv=o; else tc.lk=o;}},{passive:true});
+    addEventListener('touchmove',e=>{for(const c of e.changedTouches){
+        if(tc.mv&&c.identifier===tc.mv.id){tc.mx=(c.clientX-tc.mv.x)/60;tc.my=(c.clientY-tc.mv.y)/60;}
+        if(tc.lk&&c.identifier===tc.lk.id){yaw-=(c.clientX-tc.lk.x)*.005;pitch=Math.max(-1.2,Math.min(1.2,pitch-(c.clientY-tc.lk.y)*.005));tc.lk.x=c.clientX;tc.lk.y=c.clientY;}
+    }},{passive:true});
+    addEventListener('touchend',e=>{for(const c of e.changedTouches){
+        if(tc.mv&&c.identifier===tc.mv.id){tc.mv=null;tc.mx=tc.my=0;} if(tc.lk&&c.identifier===tc.lk.id)tc.lk=null;}},{passive:true});
+    const blocked=(x,z)=>colliders.some(c=>Math.abs(x-c.x)<c.w/2+.4&&Math.abs(z-c.z)<c.d/2+.4);
+    const clock=new THREE.Clock(); let shown=null, T=0, ledTick=0;
+    (function loop(){
+        requestAnimationFrame(loop);
+        const dt=Math.min(clock.getDelta(),.05); T+=dt;
+        let f=(keys.KeyW||keys.KeyZ||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0);
+        let s=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.KeyQ||keys.ArrowLeft?1:0);
+        f-=Math.max(-1,Math.min(1,tc.my)); s+=Math.max(-1,Math.min(1,tc.mx));
+        const sp=(keys.ShiftLeft||keys.ShiftRight?6:3.2)*dt;
+        const dx=(-Math.sin(yaw)*f+Math.cos(yaw)*s)*sp, dz=(-Math.cos(yaw)*f-Math.sin(yaw)*s)*sp;
+        if(!blocked(camera.position.x+dx,camera.position.z))camera.position.x+=dx;
+        if(!blocked(camera.position.x,camera.position.z+dz))camera.position.z+=dz;
+        camera.rotation.set(pitch,yaw,0,'YXZ');
+        spin.forEach(([o,v])=>o.rotation.y+=dt*v);
+        if((ledTick+=dt)>1/30){ledTick=0;drawLED(T);}
+        let nr=null,best=1e9;
+        for(const h of hot){const d=Math.hypot(h.x-camera.position.x,h.z-camera.position.z);if(d<h.r&&d<best){best=d;nr=h;}}
+        if(nr!==shown){shown=nr;labelEl.style.display=nr?'block':'none';
+            if(nr){lt.textContent=nr.title;la.textContent=nr.meta[0]||'';lm.textContent=nr.meta.slice(1).join(' · ');ld.textContent=nr.desc||'';}}
+        renderer.render(scene,camera);
+    })();
+    addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+</script>
+</body>
+</html>
