@@ -22,7 +22,7 @@
         #label .a{font-size:13px;margin-top:4px}
         #label .m{font-size:11px;color:#777;margin-top:2px;letter-spacing:.04em}
         #label .d{font-size:12.5px;color:#333;margin-top:10px;line-height:1.45}
-        #brand{position:fixed;right:24px;top:20px;font-size:11px;letter-spacing:.3em;text-transform:uppercase;color:#111;mix-blend-mode:difference;color:#fff;pointer-events:none}
+        #brand{position:fixed;right:24px;top:64px;font-size:11px;letter-spacing:.3em;text-transform:uppercase;color:#111;mix-blend-mode:difference;color:#fff;pointer-events:none}
     </style>
 </head>
 <script src="HorlogeSc.js" data-era="now"></script>
@@ -43,6 +43,7 @@
 <div id="brand">MAC — Musée d'art contemporain</div>
 <div id="label"><div class="t"></div><div class="a"></div><div class="m"></div><div class="d"></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="NavMusee.js"></script>
 <script>
     // ====== CONFIG : vos œuvres (24 emplacements). image = URL (même domaine ou CORS autorisé) ======
     const TITRES=["Lumière d'octobre","Champ #4","Sans titre (bleu)","Ligne de partage","Après la pluie","Fréquence","Signal faible","Archipel",
@@ -245,7 +246,7 @@
         const p=new THREE.Mesh(new THREE.PlaneGeometry(3.2*s,2.4*s),new THREE.MeshBasicMaterial({map:tex(n,a.image),toneMapped:false}));
         p.position.z=.026; g.add(p);
         const halo=new THREE.Mesh(new THREE.PlaneGeometry(5.2*s,4.6*s),poolMat);halo.position.set(0,.35,-.045);g.add(halo);
-        scene.add(g); hot.push({x,z,r:3.5,...a,meta:[a.artist,a.year].filter(Boolean)}); n++;
+        scene.add(g); hot.push({x,z,rot,r:3.5,...a,meta:[a.artist,a.year].filter(Boolean)}); n++;
     }
     const e=.25;
     [-26,-20,-14,14,20,26].forEach(x=>{painting(x,-D/2+e,0);painting(x,D/2-e,Math.PI);});    // 12
@@ -372,6 +373,8 @@
     addEventListener('touchend',e=>{for(const c of e.changedTouches){
         if(tc.mv&&c.identifier===tc.mv.id){tc.mv=null;tc.mx=tc.my=0;} if(tc.lk&&c.identifier===tc.lk.id)tc.lk=null;}},{passive:true});
     const blocked=(x,z)=>colliders.some(c=>Math.abs(x-c.x)<c.w/2+.4&&Math.abs(z-c.z)<c.d/2+.4);
+    NavMusee.init({nom:"Musée d'art contemporain",hot,depart:[0,13,0],bloque:blocked,info,
+        aller:(x,z,y)=>{camera.position.set(x,1.7,z);yaw=y;pitch=0;}});
     const clock=new THREE.Clock(); let shown=null, T=0, ledTick=0;
     (function loop(){
         requestAnimationFrame(loop);
