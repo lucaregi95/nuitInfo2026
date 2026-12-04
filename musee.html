@@ -25,9 +25,9 @@
         #nav .brand{font-size:1.05rem;letter-spacing:.18em;text-transform:uppercase;white-space:nowrap;text-shadow:0 1px 0 #000,0 0 8px rgba(216,178,90,.35)}
         #nav ul{list-style:none;margin:0;padding:0;display:flex;gap:4px;align-items:center}
         #nav li{position:relative}
-        #nav button{font:inherit;font-size:.92rem;letter-spacing:.1em;font-variant:small-caps;color:#d8b25a;background:none;border:0;
+        #nav button,#nav a{text-decoration:none;display:inline-block;font:inherit;font-size:.92rem;letter-spacing:.1em;font-variant:small-caps;color:#d8b25a;background:none;border:0;
             border-bottom:1px solid transparent;padding:8px 12px;cursor:pointer;text-shadow:0 1px 0 #000}
-        #nav button:hover,#nav button:focus-visible{color:#f6dc92;border-bottom-color:#c9a24b;outline:none;text-shadow:0 0 10px rgba(246,220,146,.55)}
+        #nav button:hover,#nav button:focus-visible,#nav a:hover,#nav a:focus-visible{color:#f6dc92;border-bottom-color:#c9a24b;outline:none;text-shadow:0 0 10px rgba(246,220,146,.55)}
         #ddm{display:none;position:absolute;right:0;top:100%;margin-top:6px;min-width:230px;max-height:60vh;overflow-y:auto;
             background:linear-gradient(#3a2314,#26150b);border:2px solid #b08d3c;box-shadow:0 8px 22px rgba(0,0,0,.7);padding:6px 0}
         #ddm.open{display:block}
@@ -36,7 +36,7 @@
         @media(max-width:640px){
             #nav{padding:0 8px}
             #nav .brand{font-size:.72rem;letter-spacing:.08em}
-            #nav button{font-size:.78rem;padding:8px 6px;letter-spacing:.04em}
+            #nav button,#nav a{font-size:.78rem;padding:8px 6px;letter-spacing:.04em}
             #nav .opt{display:none}
         }
 
@@ -66,6 +66,7 @@
         <li><button data-a="start">Entrée</button></li>
         <li><button id="ddb">Inventions ▾</button><div id="ddm"></div></li>
         <li><button id="nextBtn" style="display:none">Autres œuvres ›</button></li>
+        <li><a href="activiteLepine.php">Concours Lépine</a></li>
         <li><button data-a="help">Aide</button></li>
         <li class="opt"><button data-a="fs">Plein écran</button></li>
     </ul>
@@ -91,32 +92,32 @@
 <script>
     // ================= CONFIG BASE DE DONNÉES =================
     // Mets l'URL de ton API (qui renvoie un tableau JSON d'inventions). Laisse null pour utiliser les données d'exemple.
-    const DB_URL = null;                 // ex : "https://monsite.fr/api/inventions"
+    const DB_URL = "api/oeuvres.php";                 // ex : "https://monsite.fr/api/inventions"
     // Noms des champs dans TA base → adapte la partie de droite
-    const FIELDS = { title:"titre", author:"auteur", year:"annee", description:"description", image:"image" };
+    const FIELDS = { title:"nom_oeuvre", author:"auteur", year:"annee", description:"description", image:"image" };
     // Données d'exemple (Concours Lépine). image = URL (CORS autorisé) ou null
-    const SAMPLE = [
-        {titre:"Leblatphone",auteur:"Fabrice Leblat et P. Lasala",annee:2006,description:"Machine à parler portative.",image:null},
-        {titre:"D2RC",auteur:"Luc Brohan et autres lauréats",annee:2007,description:"Drone de détection chimique et radioactive.",image:null},
-        {titre:"Magui",auteur:"Fabrice Guiraud",annee:2008,description:"Ordinateur simplifié pour personnes âgées.",image:null},
-        {titre:"EasyMétros",auteur:"Florence Poulet-Daumas et autres lauréats",annee:2009,description:"Plan de métro parlant.",image:null},
-        {titre:"Top Braille",auteur:"Raoul Parienti",annee:2010,description:"Appareil portable de lecture de textes.",image:null},
-        {titre:"Pompage en milieu marin profond",auteur:"André Boniface",annee:2011,description:"Système de pompage des hydrocarbures en milieu marin profond.",image:null},
-        {titre:"Wind-Power",auteur:"Houzé, Legros et Olivier Canavese",annee:2012,description:"Une des inventions primées cette année-là.",image:null},
-        {titre:"Boîte à anches",auteur:"Jean-Luc Vignaud",annee:2013,description:"Dispositif pour améliorer la conservation des anches de saxophone et de clarinette.",image:null},
-        {titre:"Distributeur de baguettes chaudes",auteur:"Jean-Louis et Jean-Claude Hecht",annee:2014,description:"Distributeur automatique de baguettes chaudes.",image:null},
-        {titre:"Unité mobile de granulés",auteur:"Charles Herrmann, Philippe Durrhammer et Xavier Remond",annee:2015,description:"Unité mobile de production de granulés de chauffage.",image:null},
-        {titre:"Suivi du diabète",auteur:"Benoît Mirambeau",annee:2016,description:"Application web pour le suivi du diabète.",image:null},
-        {titre:"Balise Eydi",auteur:"Eydi Technology",annee:2017,description:"Balise de localisation et de signalisation aux secours.",image:null},
-        {titre:"MedPack",auteur:"Samuel Mercier",annee:2018,description:"Station médicale mobile.",image:null},
-        {titre:"xTag",auteur:"Laurent Tonnelier",annee:2019,description:"Gestion personnalisée des allergies alimentaires.",image:null},
-        {titre:"Jobstable",auteur:"Omar Seck",annee:2021,description:"Table basse transformable en poste informatique.",image:null},
-        {titre:"Géocœur",auteur:"Frédéric Leybold",annee:2022,description:"Dispositif permettant de localiser un défibrillateur.",image:null},
-        {titre:"Dreeft",auteur:"Colin Gallois et Lancelot Durand",annee:2023,description:"Système de freinage pour fauteuil roulant.",image:null},
-        {titre:"Artha",auteur:"Équipe Artha France",annee:2024,description:"Technologie permettant aux personnes malvoyantes de mieux percevoir leur environnement.",image:null},
-        {titre:"Spokeo",auteur:"Raphaël Zakine",annee:2025,description:"Assistant d'écoute qui amplifie les sons environnants.",image:null},
-        {titre:"Mr Turbino",auteur:"Alan D'Alfonso Peral",annee:2026,description:"Dispositif sous-marin autonome de dépollution des fonds marins.",image:null}
-    ];
+    // const SAMPLE = [
+    //     {titre:"Leblatphone",auteur:"Fabrice Leblat et P. Lasala",annee:2006,description:"Machine à parler portative.",image:null},
+    //     {titre:"D2RC",auteur:"Luc Brohan et autres lauréats",annee:2007,description:"Drone de détection chimique et radioactive.",image:null},
+    //     {titre:"Magui",auteur:"Fabrice Guiraud",annee:2008,description:"Ordinateur simplifié pour personnes âgées.",image:null},
+    //     {titre:"EasyMétros",auteur:"Florence Poulet-Daumas et autres lauréats",annee:2009,description:"Plan de métro parlant.",image:null},
+    //     {titre:"Top Braille",auteur:"Raoul Parienti",annee:2010,description:"Appareil portable de lecture de textes.",image:null},
+    //     {titre:"Pompage en milieu marin profond",auteur:"André Boniface",annee:2011,description:"Système de pompage des hydrocarbures en milieu marin profond.",image:null},
+    //     {titre:"Wind-Power",auteur:"Houzé, Legros et Olivier Canavese",annee:2012,description:"Une des inventions primées cette année-là.",image:null},
+    //     {titre:"Boîte à anches",auteur:"Jean-Luc Vignaud",annee:2013,description:"Dispositif pour améliorer la conservation des anches de saxophone et de clarinette.",image:null},
+    //     {titre:"Distributeur de baguettes chaudes",auteur:"Jean-Louis et Jean-Claude Hecht",annee:2014,description:"Distributeur automatique de baguettes chaudes.",image:null},
+    //     {titre:"Unité mobile de granulés",auteur:"Charles Herrmann, Philippe Durrhammer et Xavier Remond",annee:2015,description:"Unité mobile de production de granulés de chauffage.",image:null},
+    //     {titre:"Suivi du diabète",auteur:"Benoît Mirambeau",annee:2016,description:"Application web pour le suivi du diabète.",image:null},
+    //     {titre:"Balise Eydi",auteur:"Eydi Technology",annee:2017,description:"Balise de localisation et de signalisation aux secours.",image:null},
+    //     {titre:"MedPack",auteur:"Samuel Mercier",annee:2018,description:"Station médicale mobile.",image:null},
+    //     {titre:"xTag",auteur:"Laurent Tonnelier",annee:2019,description:"Gestion personnalisée des allergies alimentaires.",image:null},
+    //     {titre:"Jobstable",auteur:"Omar Seck",annee:2021,description:"Table basse transformable en poste informatique.",image:null},
+    //     {titre:"Géocœur",auteur:"Frédéric Leybold",annee:2022,description:"Dispositif permettant de localiser un défibrillateur.",image:null},
+    //     {titre:"Dreeft",auteur:"Colin Gallois et Lancelot Durand",annee:2023,description:"Système de freinage pour fauteuil roulant.",image:null},
+    //     {titre:"Artha",auteur:"Équipe Artha France",annee:2024,description:"Technologie permettant aux personnes malvoyantes de mieux percevoir leur environnement.",image:null},
+    //     {titre:"Spokeo",auteur:"Raphaël Zakine",annee:2025,description:"Assistant d'écoute qui amplifie les sons environnants.",image:null},
+    //     {titre:"Mr Turbino",auteur:"Alan D'Alfonso Peral",annee:2026,description:"Dispositif sous-marin autonome de dépollution des fonds marins.",image:null}
+    // ];
     // ===========================================================
 
     const W=50, D=24, H=9, WH=6;   // longueur, largeur, hauteur max (voûte), hauteur des murs
@@ -378,7 +379,7 @@
 
     // ===== chargement des inventions (base ou exemple) =====
     let LIST=[],page=0;
-    const norm=o=>({title:o[FIELDS.title]||'Sans titre',author:o[FIELDS.author]||'',year:o[FIELDS.year]||'',description:o[FIELDS.description]||'',image:o[FIELDS.image]||null});
+    const norm=o=>({title:o[FIELDS.title]||'Sans titre',author:o[FIELDS.author]||[o.prenom_auteur,o.nom_auteur].filter(Boolean).join(' '),year:o[FIELDS.year]||String(o.date_innovation||'').slice(0,4),description:o[FIELDS.description]||'',image:o[FIELDS.image]||null});
     function showPage(p){
         page=p;const off=p*slots.length;
         slots.forEach((s,i)=>{
@@ -388,7 +389,7 @@
         buildMenu();
     }
     async function loadData(){
-        let raw=SAMPLE;
+        let raw=typeof SAMPLE!=='undefined'?SAMPLE:[];
         if(DB_URL){try{const r=await fetch(DB_URL);const d=await r.json();raw=Array.isArray(d)?d:(d.items||d.data||[]);}catch(e){console.warn('BDD indisponible, données d\'exemple utilisées',e);}}
         LIST=raw.map(norm);
         $('nextBtn').style.display=LIST.length>slots.length?'':'none';
