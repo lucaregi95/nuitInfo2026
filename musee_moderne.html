@@ -45,18 +45,17 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="NavMusee.js"></script>
 <script>
-    // ====== CONFIG : vos œuvres (24 emplacements). image = URL (même domaine ou CORS autorisé) ======
+    // ====== CONFIG : vos œuvres (12 emplacements). image = URL (même domaine ou CORS autorisé) ======
     const TITRES=["Lumière d'octobre","Champ #4","Sans titre (bleu)","Ligne de partage","Après la pluie","Fréquence","Signal faible","Archipel",
-        "Horizon variable","Murmure","Trame","Plein jour","Écho","Topographie","Ce qui reste","Vertical",
-        "Sous la surface","Densité","Lent","Soleil noir","Respiration","Le seuil","Bruit blanc","Constellation"];
+        "Horizon variable","Murmure","Trame","Plein jour"];
     const ARTWORKS = TITRES.map((t,i)=>({title:t, artist:"Artiste à définir", year:"2026", desc:"Acrylique sur toile. Collection permanente.", image:null}));
     // ================================================================================================
 
-    const W=60, D=36, H=8;
+    const W=60, D=24, H=8;
     const scene=new THREE.Scene();
     scene.fog=new THREE.Fog(0xdde4e8,70,320);
     const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,900);
-    camera.position.set(0,1.7,13);
+    camera.position.set(0,1.7,D/2-4);
     const renderer=new THREE.WebGLRenderer({antialias:true});
     renderer.setPixelRatio(Math.min(devicePixelRatio,2));
     renderer.setSize(innerWidth,innerHeight);
@@ -134,8 +133,8 @@
         const ground=new THREE.Mesh(new THREE.PlaneGeometry(900,900),new THREE.MeshStandardMaterial({map:grassTex(),roughness:1}));
         ground.rotation.x=-Math.PI/2;ground.position.y=-.08;ground.receiveShadow=true;scene.add(ground);
         box(0,-.05,0,W+16,.06,D+20,std(0xcdc8bd,.9),false,false);                 // parvis en pierre
-        box(0,-.03,-31,28,.04,9,new THREE.MeshStandardMaterial({color:0x22313a,roughness:.04,metalness:.6}),false,false); // bassin miroir
-        box(0,-.045,-31,29.2,.04,10.2,std(0xd8d3c8,.8),false,false);
+        box(0,-.03,-(D/2+13),28,.04,9,new THREE.MeshStandardMaterial({color:0x22313a,roughness:.04,metalness:.6}),false,false); // bassin miroir
+        box(0,-.045,-(D/2+13),29.2,.04,10.2,std(0xd8d3c8,.8),false,false);
         const skyMat=std(0xa9b6bf,.9);
         for(let k=0;k<14;k++){                                                       // skyline
             const a=(rnd()-.5)*1.3+(k%2?Math.PI:0),r=220+rnd()*90,h=15+rnd()*55,w=12+rnd()*20;
@@ -153,8 +152,8 @@
         for(let k=0;k<5;k++){const m=new THREE.Mesh(new THREE.IcosahedronGeometry(.6+rnd()*.35,1),leaf);
             m.position.set((rnd()-.5)*1.3,base+2.3+rnd()*1.1,(rnd()-.5)*1.3);m.castShadow=planter;m.userData.st=true;g.add(m);}
     }
-    for(let k=0;k<18;k++){const x=(rnd()-.5)*110,z=-24-rnd()*45;if(Math.abs(x)<16&&z>-37)continue;tree(x,z,1.4+rnd()*1.1,false,k%2?0x5f7d44:0x6b8a4c);}
-    [-26,-18,-10,10,18,26].forEach(x=>tree(x,25,1.6));
+    for(let k=0;k<18;k++){const x=(rnd()-.5)*110,z=-(D/2+6)-rnd()*45;if(Math.abs(x)<16&&z>-(D/2+19))continue;tree(x,z,1.4+rnd()*1.1,false,k%2?0x5f7d44:0x6b8a4c);}
+    [-26,-18,-10,10,18,26].forEach(x=>tree(x,D/2+7,1.6));
 
     // ---------- bâtiment ----------
     const floorMat=new THREE.MeshStandardMaterial({map:concrete(),roughness:.3,metalness:0});
@@ -179,14 +178,14 @@
     });
 
     // plafond de l'atrium : verrière à caissons
-    box(0,H-.02,0,19.6,.02,35.6,glow,false,false);
+    box(0,H-.02,0,19.6,.02,D-.4,glow,false,false);
     for(let x=-10;x<=10;x+=2.5)box(x,H-.2,0,.12,.36,D,white,false,false);
-    for(let z=-18;z<=18;z+=3)box(0,H-.2,z,20,.36,.12,white,false,false);
+    for(let z=-D/2;z<=D/2;z+=3)box(0,H-.2,z,20,.36,.12,white,false,false);
     // galeries : sheds lumineux + rails de spots
     const lensMat=new THREE.MeshBasicMaterial({color:0xfff2d6});
     [-20,20].forEach(cx=>{
-        [-11,0,11].forEach(z=>{box(cx,H-.02,z,18.6,.02,1.8,glow,false,false);box(cx,H-.35,z-1,18.6,.7,.08,white,false,false);box(cx,H-.35,z+1,18.6,.7,.08,white,false,false);});
-        [-15.4,15.4].forEach(z=>{
+        [-D/2+5,0,D/2-5].forEach(z=>{box(cx,H-.02,z,18.6,.02,1.8,glow,false,false);box(cx,H-.35,z-1,18.6,.7,.08,white,false,false);box(cx,H-.35,z+1,18.6,.7,.08,white,false,false);});
+        [-(D/2-2.6),D/2-2.6].forEach(z=>{
             box(cx,H-.9,z,19,.05,.05,black,false,false);
             for(let x=cx-8;x<=cx+8;x+=4){
                 const sp=new THREE.Group();sp.position.set(x,H-.95,z);
@@ -318,31 +317,31 @@
         hot.push({x:0,z:3,r:2.6,title:"Équilibre",meta:["Mobile, acier peint","2026"],desc:"Les formes tournent au gré de l'air de l'atrium."});
     }
     { // galerie ouest : totem de blocs
-        const g=new THREE.Group();g.position.set(-14,0,-10);scene.add(g);
+        const g=new THREE.Group();g.position.set(-17,0,-4);scene.add(g);
         [[1.4,.9,0xb5532f,.2],[1.1,.8,0xd69a2d,-.35],[.9,.9,0x1c1c1c,.5],[.7,.6,0xe9e4da,-.15]].reduce((y,[s,h,col,r])=>{
             const m=new THREE.Mesh(new THREE.BoxGeometry(s,h,s),std(col,.8));m.position.y=y+h/2;m.rotation.y=r;m.castShadow=m.receiveShadow=true;g.add(m);return y+h;},0);
-        colliders.push({x:-14,z:-10,w:1.6,d:1.6});
-        hot.push({x:-14,z:-10,r:3,title:"Strates",meta:["Béton pigmenté","2026"],desc:"Quatre blocs empilés, chacun légèrement décalé du précédent."});
+        colliders.push({x:-17,z:-4,w:1.6,d:1.6});
+        hot.push({x:-17,z:-4,r:3,title:"Strates",meta:["Béton pigmenté","2026"],desc:"Quatre blocs empilés, chacun légèrement décalé du précédent."});
     }
     { // galerie est : anneau
-        box(14,.12,10,2,.24,2,white,true);
-        const ring=new THREE.Mesh(new THREE.TorusGeometry(1.15,.11,24,120),brushed);ring.position.set(14,1.5,10);scene.add(ring);
-        const ball=new THREE.Mesh(new THREE.SphereGeometry(.32,32,24),std(0xc8321f,.4));ball.position.set(14,1.5,10);ball.castShadow=true;scene.add(ball);
+        box(17,.12,4,2,.24,2,white,true);
+        const ring=new THREE.Mesh(new THREE.TorusGeometry(1.15,.11,24,120),brushed);ring.position.set(17,1.5,4);scene.add(ring);
+        const ball=new THREE.Mesh(new THREE.SphereGeometry(.32,32,24),std(0xc8321f,.4));ball.position.set(17,1.5,4);ball.castShadow=true;scene.add(ball);
         spin.push([ring,.25]);
-        hot.push({x:14,z:10,r:3,title:"Orbite",meta:["Acier brossé, résine","2026"],desc:"Un anneau qui tourne lentement autour d'un point fixe."});
+        hot.push({x:17,z:4,r:3,title:"Orbite",meta:["Acier brossé, résine","2026"],desc:"Un anneau qui tourne lentement autour d'un point fixe."});
     }
 
     // ---------- mobilier : bancs en chêne, accueil, plantes ----------
     const bench=(x,z,w,d)=>{box(x,.42,z,w,.08,d,oak,true);box(x,.2,z,w-.4,.36,d-.2,black);};
-    bench(-4.5,-2.5,4,.8);bench(4.5,-2.5,4,.8);bench(-14,10,3.2,.8);bench(14,-10,3.2,.8);bench(-25,0,.8,3.4);bench(25,0,.8,3.4);
+    bench(-4.5,-2.5,4,.8);bench(4.5,-2.5,4,.8);bench(-20,4.5,3.2,.8);bench(20,-4.5,3.2,.8);bench(-25,0,.8,3.4);bench(25,0,.8,3.4);
     { // banque d'accueil
-        box(-6,.55,12.5,4.6,1.1,1,white,true);box(-6,1.12,12.5,4.8,.05,1.15,oak);
+        box(-6,.55,D/2-5.5,4.6,1.1,1,white,true);box(-6,1.12,D/2-5.5,4.8,.05,1.15,oak);
         const [c,g]=canvas(512,64);g.fillStyle='#111';g.font='700 34px "Helvetica Neue",Arial';g.textBaseline='middle';g.fillText('MAC',16,34);
         g.font='300 22px "Helvetica Neue",Arial';g.fillText("musée d'art contemporain",110,35);
         const sign=new THREE.Mesh(new THREE.PlaneGeometry(4,.5),new THREE.MeshBasicMaterial({map:SRGB(new THREE.CanvasTexture(c)),transparent:true}));
-        sign.position.set(-6,.7,12.5-.505);sign.rotation.y=Math.PI;scene.add(sign);
+        sign.position.set(-6,.7,D/2-5.5-.505);sign.rotation.y=Math.PI;scene.add(sign);
     }
-    tree(-8.2,-15.6,1.15,true,0x7b8a58);tree(8.2,-15.6,1.15,true,0x7b8a58);tree(8,14,.95,true,0x6f8a4f);
+    tree(-7.8,-(D/2-2.4),1.15,true,0x7b8a58);tree(7.8,-(D/2-2.4),1.15,true,0x7b8a58);tree(7.5,D/2-2.5,.95,true,0x6f8a4f);
 
     // ---------- optimisation : fusion des objets fixes qui partagent un matériau ----------
     // (des centaines d'objets deviennent quelques dizaines → beaucoup moins de travail par image)
@@ -395,7 +394,7 @@
     addEventListener('touchend',e=>{for(const c of e.changedTouches){
         if(tc.mv&&c.identifier===tc.mv.id){tc.mv=null;tc.mx=tc.my=0;} if(tc.lk&&c.identifier===tc.lk.id)tc.lk=null;}},{passive:true});
     const blocked=(x,z)=>colliders.some(c=>Math.abs(x-c.x)<c.w/2+.4&&Math.abs(z-c.z)<c.d/2+.4);
-    NavMusee.init({theme:'moderne',nom:"Musée d'art contemporain",hot,depart:[0,13,0],bloque:blocked,info,
+    NavMusee.init({theme:'moderne',nom:"Musée d'art contemporain",hot,depart:[0,D/2-4,0],bloque:blocked,info,
         aller:(x,z,y)=>{camera.position.set(x,1.7,z);yaw=y;pitch=0;}});
     const clock=new THREE.Clock(); let shown=null, T=0, ledTick=0;
     (function loop(){
