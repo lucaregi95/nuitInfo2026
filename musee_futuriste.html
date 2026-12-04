@@ -30,6 +30,7 @@
 <div id="dot"></div>
 <div id="label"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="NavMusee.js"></script>
 <script>
     // ====== CONFIG : vos œuvres (16 emplacements). image = URL (même domaine ou CORS autorisé) ======
     const ARTWORKS = Array.from({length:16},(_,i)=>({title:"Hologramme "+(i+1),image:null}));
@@ -222,7 +223,7 @@
         g.add(new THREE.Mesh(backGeo,dark));
         const fr=new THREE.Mesh(frameGeo,pink?neonM:neonC);fr.position.z=.07;g.add(fr);
         const p=new THREE.Mesh(picGeo,new THREE.MeshBasicMaterial({map:tex(n,a.image),toneMapped:false}));p.position.z=.065;g.add(p);
-        hot.push({x,z,title:a.title});n++;
+        hot.push({x,z,rot:rotY,title:a.title});n++;
     }
     { // mur sud courbe : les écrans épousent la pente de la coque
         const y=3, k=(y-CY)/RY, zw=RZ*Math.sqrt(1-k*k), tilt=Math.atan(RZ*k/(RY*Math.sqrt(1-k*k)));
@@ -282,6 +283,8 @@
     addEventListener('touchend',e=>{for(const c of e.changedTouches){
         if(tc.mv&&c.identifier===tc.mv.id){tc.mv=null;tc.mx=tc.my=0;}if(tc.lk&&c.identifier===tc.lk.id)tc.lk=null;}},{passive:true});
     const blocked=(x,z)=>Math.abs(z)>HALF-.9||colliders.some(c=>Math.abs(x-c.x)<c.w/2+.4&&Math.abs(z-c.z)<c.d/2+.4);
+    NavMusee.init({nom:"Vaisseau-musée Odyssée",hot,depart:[0,8,0],bloque:blocked,info,
+        aller:(x,z,y)=>{camera.position.set(x,1.7,z);yaw=y;pitch=0;}});
     const clock=new THREE.Clock();
     (function loop(){
         requestAnimationFrame(loop);
