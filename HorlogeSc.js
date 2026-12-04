@@ -215,8 +215,11 @@
         // --- son : sifflement qui monte puis triple bang (Web Audio, aucun fichier) ---
         var actx=null;
         function audio(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==="suspended")actx.resume();return actx;}catch(e){return null}}
-        // ====== NB_BOUMS : nombre de « boum » quand on change de page ======
-        var NB_BOUMS=12;
+        // ====== SON ======
+        // SON_FICHIER : laisse "" pour le son de saut en hyperespace généré par le navigateur,
+        // ou mets le nom d'un fichier audio à toi (ex. "hyperespace.mp3") placé dans le même dossier.
+        var SON_FICHIER="";
+        var NB_BOUMS=12;   // nombre de flashs blancs pendant le départ
         var BOUMS=[];for(var bi=0;bi<NB_BOUMS;bi++)BOUMS.push(.9-.5*Math.pow(1-bi/(NB_BOUMS-1),1.5)); // de plus en plus rapprochés
         var comp=null;
         function out(a){if(!comp){comp=a.createDynamicsCompressor();comp.threshold.value=-18;comp.ratio.value=6;comp.connect(a.destination);}return comp;}
@@ -224,6 +227,32 @@
             o.type="sawtooth";o.frequency.setValueAtTime(60,t);o.frequency.exponentialRampToValueAtTime(1400,t+dur);
             g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.05,t+dur*.9);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
             var f=a.createBiquadFilter();f.type="lowpass";f.frequency.value=2200;o.connect(f);f.connect(g);g.connect(out(a));o.start(t);o.stop(t+dur);}
+        function noise(a,sec){var n=a.sampleRate*sec|0,b=a.createBuffer(1,n,a.sampleRate),d=b.getChannelData(0);for(var i=0;i<n;i++)d[i]=Math.random()*2-1;return b;}
+        function env(g,t,peak,att,rel){g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(peak,t+att);g.gain.exponentialRampToValueAtTime(.0001,t+att+rel);}
+        // saut en hyperespace : souffle qui monte, « vwoum » qui plonge, grondement, le tout balayé de gauche à droite
+        function hyperJump(delay){var a=audio();if(!a)return;var t=a.currentTime+delay,o=out(a);
+            var pan=a.createStereoPanner?a.createStereoPanner():a.createGain();
+            if(pan.pan){pan.pan.setValueAtTime(-.9,t-.6);pan.pan.linearRampToValueAtTime(.9,t+1.2);}pan.connect(o);
+            var s=a.createBufferSource();s.buffer=noise(a,2.4);var bp=a.createBiquadFilter();bp.type="bandpass";bp.Q.value=1.4;
+            bp.frequency.setValueAtTime(250,t-.6);bp.frequency.exponentialRampToValueAtTime(5200,t);bp.frequency.exponentialRampToValueAtTime(120,t+1.6);
+            var gs=a.createGain();gs.gain.setValueAtTime(.0001,t-.6);gs.gain.exponentialRampToValueAtTime(.5,t);gs.gain.exponentialRampToValueAtTime(.0001,t+1.7);
+            s.connect(bp);bp.connect(gs);gs.connect(pan);s.start(t-.6);s.stop(t+1.8);
+            [-12,0,9].forEach(function(det){var v=a.createOscillator();v.type="sawtooth";v.detune.value=det;
+                v.frequency.setValueAtTime(1500,t);v.frequency.exponentialRampToValueAtTime(48,t+1.3);
+                var f=a.createBiquadFilter();f.type="lowpass";f.frequency.setValueAtTime(7000,t);f.frequency.exponentialRampToValueAtTime(260,t+1.3);
+                var g=a.createGain();env(g,t,.16,.03,1.4);v.connect(f);f.connect(g);g.connect(pan);v.start(t);v.stop(t+1.5);});
+            var th=a.createOscillator(),gt=a.createGain();th.type="sine";th.frequency.setValueAtTime(95,t);th.frequency.exponentialRampToValueAtTime(28,t+.7);
+            env(gt,t,.55,.01,.8);th.connect(gt);gt.connect(o);th.start(t);th.stop(t+.9);
+        }
+        // sortie d'hyperespace à l'arrivée : souffle qui redescend + petit grondement
+        function hyperExit(delay){var a=audio();if(!a)return;var t=a.currentTime+delay,o=out(a);
+            var s=a.createBufferSource();s.buffer=noise(a,1.4);var bp=a.createBiquadFilter();bp.type="bandpass";bp.Q.value=1.2;
+            bp.frequency.setValueAtTime(4800,t);bp.frequency.exponentialRampToValueAtTime(140,t+1.1);
+            var g=a.createGain();env(g,t,.5,.02,1.1);s.connect(bp);bp.connect(g);g.connect(o);s.start(t);s.stop(t+1.3);
+            var th=a.createOscillator(),gt=a.createGain();th.frequency.setValueAtTime(70,t);th.frequency.exponentialRampToValueAtTime(30,t+.5);
+            env(gt,t,.6,.01,.6);th.connect(gt);gt.connect(o);th.start(t);th.stop(t+.7);
+        }
+        function playFile(){try{var au=new Audio(SON_FICHIER);au.volume=.9;au.play().catch(function(){});}catch(e){}}
         function boom(delay,vol){var a=audio();if(!a)return;var t=a.currentTime+delay,n=a.sampleRate*.9,buf=a.createBuffer(1,n,a.sampleRate),d=buf.getChannelData(0);
             for(var i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,3);
             var s=a.createBufferSource(),f=a.createBiquadFilter(),g=a.createGain();s.buffer=buf;f.type="lowpass";f.frequency.value=900;
@@ -282,7 +311,7 @@
             tcRows[0].textContent=stamp(ERAS[cur].year);tcRows[1].textContent=stamp(ERAS[cur].year);tcRows[2].textContent=stamp(ERAS[fi].year);
             tc.classList.add("show");fx.classList.add("show");
             fxState={mode:"arrive",t0:performance.now()};
-            [0,.15,.32,.55].forEach(function(dl,i){boom(dl,.5-i*.1)}); // peut rester muet : le navigateur bloque parfois le son sans clic
+            if(!SON_FICHIER)hyperExit(0); // peut rester muet : le navigateur bloque parfois le son sans clic
         }
 
         function go(k){
@@ -296,7 +325,8 @@
             tcRows[2].textContent=fi>=0?stamp(ERAS[fi].year):"-- -- ---- --:--";
             tc.classList.add("show");fx.classList.add("show");
             fxState={mode:"go",t0:performance.now(),target:k};
-            if(!reduce){whine(GO_MS/1000*.88);BOUMS.forEach(function(f,i){boom(GO_MS/1000*f,.35+.45*i/(NB_BOUMS-1))});}
+            if(SON_FICHIER)playFile();
+            else if(!reduce){whine(GO_MS/1000*.6);hyperJump(GO_MS/1000*.55);}
         }
         function frame(now){
             if(anim){
