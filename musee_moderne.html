@@ -25,6 +25,8 @@
         #brand{position:fixed;right:24px;top:20px;font-size:11px;letter-spacing:.3em;text-transform:uppercase;color:#111;mix-blend-mode:difference;color:#fff;pointer-events:none}
     </style>
 </head>
+<script src="HorlogeSc.js" data-era="now"></script>
+
 <body>
 <div id="info"><div class="card">
     <div class="kicker">Ouverture · 2026</div>
@@ -392,5 +394,6 @@
     })();
     addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
 </script>
+<script src="horloge.js" data-era="now"></script>
 </body>
 </html>

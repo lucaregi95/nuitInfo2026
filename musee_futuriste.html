@@ -16,6 +16,8 @@
         #dot{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;border:1px solid #20e0ff;box-shadow:0 0 6px #20e0ff;pointer-events:none}
     </style>
 </head>
+<script src="HorlogeSc.js" data-era="future"></script>
+
 <body>
 <div id="info"><div>
     <h1>Odyssée</h1>
@@ -302,5 +304,6 @@
     })();
     addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
 </script>
+<script src="horloge.js" data-era="future"></script>
 </body>
 </html>
