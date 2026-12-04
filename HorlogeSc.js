@@ -128,7 +128,10 @@
         // ---------- animation ----------
         var hourEl=q(".hz-hour"),minEl=q(".hz-minute"),secEl=q(".hz-sec"),indexEl=q(".hz-index"),yearEl=q(".hz-year"),legend=q(".hz-legend");
         var off=offOf(cur),anim=null,leaving=false;
-        var reduce=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        // EFFETS_TOUJOURS = true : éclairs et flashs même si l'ordinateur demande de réduire les animations
+        // (mettre false pour respecter ce réglage d'accessibilité)
+        var EFFETS_TOUJOURS=true;
+        var reduce=!EFFETS_TOUJOURS&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
         function ease(x){return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2}
 
         // =================== EFFETS « RETOUR VERS LE FUTUR » ===================
@@ -200,8 +203,8 @@
                 if(!reduce){
                     if(t<900&&Math.random()<.5){var e2=edgePoint();bolt(e2[0],e2[1],W/2+(Math.random()-.5)*W*.4,H*.6,2);}}
                 var wa=Math.max(0,1-t/650);if(wa>0){c2.fillStyle="rgba(255,255,255,"+wa+")";c2.fillRect(0,0,W,H);}
-                if(t>2200)tc.classList.remove("show");
-                if(t>=ARRIVE_MS){fxState=null;fx.classList.remove("show");c2.clearRect(0,0,W,H);}
+                if(t>Math.min(2200,ARRIVE_MS*.6))tc.classList.remove("show");
+                if(t>=ARRIVE_MS){fxState=null;fx.classList.remove("show");tc.classList.remove("show");c2.clearRect(0,0,W,H);}
             }
         }
 
