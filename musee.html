@@ -7,14 +7,50 @@
     <style>
         html,body{margin:0;height:100%;overflow:hidden;background:#120808;font-family:Georgia,"Times New Roman",serif}
         canvas{display:block}
-        #info{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(25,8,10,.82);color:#f1e3c4;text-align:center;cursor:pointer}
+        #info{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;background:rgba(25,8,10,.82);color:#f1e3c4;text-align:center;cursor:pointer}
         #info div{max-width:440px;padding:28px;border:2px double #c9a24b}
         #info h1{margin:0 0 8px;font-weight:400;letter-spacing:.15em;text-transform:uppercase;color:#d8b25a}
         #info p{margin:6px 0;opacity:.9;line-height:1.45}
         #label{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);color:#3a2a14;background:#ecdcb4;border:2px solid #b08d3c;padding:7px 18px;display:none;font-style:italic}
+
+        /* ===== NAVBAR style bibliothèque ancienne ===== */
+        #nav{position:fixed;top:0;left:0;right:0;z-index:20;height:48px;display:flex;align-items:center;justify-content:space-between;
+            padding:0 18px;box-sizing:border-box;color:#d8b25a;user-select:none;
+            background:
+                    repeating-linear-gradient(90deg,rgba(0,0,0,.07) 0 2px,rgba(255,255,255,.015) 2px 5px),
+                    linear-gradient(#4a2c18,#2b190e);
+            border-bottom:3px double #c9a24b;box-shadow:0 4px 14px rgba(0,0,0,.65)}
+        #nav .brand{font-size:1.05rem;letter-spacing:.18em;text-transform:uppercase;white-space:nowrap;text-shadow:0 1px 0 #000,0 0 8px rgba(216,178,90,.35)}
+        #nav ul{list-style:none;margin:0;padding:0;display:flex;gap:4px;align-items:center}
+        #nav li{position:relative}
+        #nav button{font:inherit;font-size:.92rem;letter-spacing:.1em;font-variant:small-caps;color:#d8b25a;background:none;border:0;
+            border-bottom:1px solid transparent;padding:8px 12px;cursor:pointer;text-shadow:0 1px 0 #000}
+        #nav button:hover,#nav button:focus-visible{color:#f6dc92;border-bottom-color:#c9a24b;outline:none;text-shadow:0 0 10px rgba(246,220,146,.55)}
+        #ddm{display:none;position:absolute;right:0;top:100%;margin-top:6px;min-width:230px;max-height:60vh;overflow-y:auto;
+            background:linear-gradient(#3a2314,#26150b);border:2px solid #b08d3c;box-shadow:0 8px 22px rgba(0,0,0,.7);padding:6px 0}
+        #ddm.open{display:block}
+        #ddm button{display:block;width:100%;text-align:left;font-size:.88rem;padding:7px 16px;border-bottom:1px dotted rgba(201,162,75,.25)}
+        #ddm button:last-child{border-bottom:0}
+        @media(max-width:640px){
+            #nav{padding:0 8px}
+            #nav .brand{font-size:.72rem;letter-spacing:.08em}
+            #nav button{font-size:.78rem;padding:8px 6px;letter-spacing:.04em}
+            #nav .opt{display:none}
+        }
     </style>
 </head>
 <body>
+
+<nav id="nav">
+    <div class="brand">⚜ Musée des Beaux-Arts</div>
+    <ul>
+        <li><button data-a="start">Entrée</button></li>
+        <li><button id="ddb">Tableaux ▾</button><div id="ddm"></div></li>
+        <li><button data-a="help">Aide</button></li>
+        <li class="opt"><button data-a="fs">Plein écran</button></li>
+    </ul>
+</nav>
+
 <div id="info"><div>
     <h1>Musée des Beaux-Arts</h1>
     <p>Galerie des maîtres anciens</p>
@@ -123,7 +159,7 @@
         g.add(new THREE.Mesh(new THREE.BoxGeometry(3.9,3.1,.14),gold));
         const inner=new THREE.Mesh(new THREE.BoxGeometry(3.45,2.65,.16),wood);g.add(inner);
         const p=new THREE.Mesh(new THREE.PlaneGeometry(3.2,2.4),new THREE.MeshBasicMaterial({map:tex(n,a.image)}));p.position.z=.09;g.add(p);
-        scene.add(g);hot.push({x,z,title:a.title});n++;
+        scene.add(g);hot.push({x,z,title:a.title,rot,art:true});n++;
     }
     [-20,-10,0,10,20].forEach(x=>{painting(x,-D/2+.3,0);painting(x,D/2-.3,Math.PI);});
     painting(-W/2+.3,0,Math.PI/2);painting(W/2-.3,0,-Math.PI/2);
@@ -201,6 +237,26 @@
         renderer.render(scene,camera);
     })();
     addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+
+    // ===== NAVBAR =====
+    const nav=document.getElementById('nav'),ddm=document.getElementById('ddm'),ddb=document.getElementById('ddb');
+    ['touchstart','touchmove','touchend'].forEach(t=>nav.addEventListener(t,e=>e.stopPropagation(),{passive:true}));
+    function goTo(x,z,newYaw){camera.position.set(x,1.7,z);yaw=newYaw;pitch=0;}
+    hot.filter(h=>h.art).forEach(h=>{
+        const b=document.createElement('button');b.textContent=h.title;
+        b.onclick=()=>{ // se place face au tableau, à 4,6 m
+            goTo(h.x+Math.sin(h.rot)*4.6,h.z+Math.cos(h.rot)*4.6,h.rot);ddm.classList.remove('open');
+        };
+        ddm.appendChild(b);
+    });
+    ddb.onclick=e=>{e.stopPropagation();ddm.classList.toggle('open');};
+    document.addEventListener('click',()=>ddm.classList.remove('open'));
+    nav.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{
+        const a=b.dataset.a;
+        if(a==='start')goTo(-21,0,-Math.PI/2);
+        else if(a==='help'){if(document.pointerLockElement)document.exitPointerLock();info.style.display='flex';}
+        else if(a==='fs'){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();}
+    });
 </script>
 </body>
 </html>
